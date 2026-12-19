@@ -1,0 +1,83 @@
+import { Doctor } from '../../models/Doctor.js';
+import { User } from '../../models/User.js';
+import { ApiError } from '../../utils/ApiError.js';
+import { recordAudit } from '../../utils/audit.js';
+
+export async function createDoctor(data, actorId) {
+  const user = await User.findById(data.userId);
+  if (!user) {
+    throw new ApiError(404, 'Referenced user not found');
+  }
+  if (user.role !== 'doctor') {
+    throw new ApiError(400, 'User must have role "doctor" to create a doctor profile');
+  }
+
+  const existing = await Doctor.findOne({ user: data.userId });
+  if (existing) {
+    throw new ApiError(409, 'Doctor profile already exists for this user');
+  }
+
+  const doctor = await Doctor.create({
+    user: data.userId,
+    specialization: data.specialization,
+    department: data.department,
+    consultationFee: data.consultationFee,
+    isActive: true,
+  });
+
+  await recordAudit({
+    userId: actorId,
+    action: 'CREATE_DOCTOR',
+    resourceType: 'Doctor',
+    resourceId: doctor._id,
+    changes: { specialization: doctor.specialization, department: doctor.department },
+  });
+
+  return doctor.populate('user', 'fullName email role isActive');
+}
+
+export async function listDoctors({ isActive, department, page = 1, limit = 50 }) {
+  const filter = {};
+  if (typeof isActive === 'boolean') filter.isActive = isActive;
+  if (department) filter.department = { $regex: department, $options: 'i' };
+
+  const skip = (page - 1) * limit;
+  const [items, total] = await Promise.all([
+    Doctor.find(filter)
+      .populate('user', 'fullName email role isActive')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    Doctor.countDocuments(filter),
+  ]);
+
+  return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
+}
+
+export async function getDoctorById(id) {
+  const doctor = await Doctor.findById(id).populate('user', 'fullName email role isActive');
+  if (!doctor) {
+    throw new ApiError(404, 'Doctor profile not found');
+  }
+  return doctor;
+}
+
+export async function updateDoctor(id, data, actorId) {
+  const doctor = await Doctor.findById(id);
+  if (!doctor) {
+    throw new ApiError(404, 'Doctor profile not found');
+  }
+
+  Object.assign(doctor, data);
+  await doctor.save();
+
+  await recordAudit({
+    userId: actorId,
+    action: 'UPDATE_DOCTOR',
+    resourceType: 'Doctor',
+    resourceId: doctor._id,
+    changes: data,
+  });
+
+  return doctor.populate('user', 'fullName email role isActive');
+}
