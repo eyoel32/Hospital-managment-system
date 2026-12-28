@@ -71,5 +71,6 @@ const invoiceSchema = new mongoose.Schema(
 
 invoiceSchema.index({ patient: 1, createdAt: -1 });
 invoiceSchema.index({ sourceType: 1, sourceId: 1 });
+invoiceSchema.index({ status: 1, sourceType: 1 });
 
 export const Invoice = mongoose.model('Invoice', invoiceSchema);

@@ -1,25 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { laboratoryApi } from '../../api/laboratory.api';
+import { STALE_TIME } from '../../utils/queryPolicies';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { StatusBadge } from '../../components/common/StatusBadge';
 
 export function LabRequests() {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedRequest, setSelectedRequest] = useState(null);
+  const [highlightedRequest, setHighlightedRequest] = useState(null);
   const [resultsState, setResultsState] = useState({});
   const [actionError, setActionError] = useState('');
 
   const { data: requests, isLoading } = useQuery({
     queryKey: ['lab-requests'],
     queryFn: () => laboratoryApi.listRequests(),
+    staleTime: STALE_TIME.LAB,
   });
 
   const enterMutation = useMutation({
     mutationFn: laboratoryApi.enterResults,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['lab-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'lab_technician'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'department-overview'] });
       setSelectedRequest(null);
     },
   });
@@ -29,6 +36,8 @@ export function LabRequests() {
     onSuccess: () => {
       setActionError('');
       queryClient.invalidateQueries({ queryKey: ['lab-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'lab_technician'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'department-overview'] });
     },
     onError: (err) => {
       setActionError(err?.response?.data?.message || 'Failed to verify results.');
@@ -40,6 +49,9 @@ export function LabRequests() {
     onSuccess: () => {
       setActionError('');
       queryClient.invalidateQueries({ queryKey: ['lab-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'lab_technician'] });
+      queryClient.invalidateQueries({ queryKey: ['doctor', 'awaiting-review'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'department-overview'] });
     },
     onError: (err) => {
       setActionError(err?.response?.data?.message || 'Failed to release results.');
@@ -58,6 +70,23 @@ export function LabRequests() {
     setResultsState(initial);
     setSelectedRequest(req);
   };
+
+  useEffect(() => {
+    const requestId = searchParams.get('requestId');
+    if (!requestId || isLoading || !requests?.length) return;
+
+    const target = requests.find((r) => String(r._id) === String(requestId));
+    if (!target) return;
+
+    setHighlightedRequest(target);
+    if (['paid', 'processing', 'result_entered'].includes(target.status)) {
+      openResultsModal(target);
+    }
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('requestId');
+    setSearchParams(nextParams, { replace: true });
+  }, [searchParams, isLoading, requests, setSearchParams]);
 
   const columns = [
     {
@@ -129,6 +158,29 @@ export function LabRequests() {
             type="button"
             onClick={() => setActionError('')}
             className="ml-4 text-xs font-semibold underline hover:text-red-900"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {highlightedRequest && (
+        <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">
+          <span>
+            Paid lab request{' '}
+            <strong className="font-mono">
+              #{String(highlightedRequest._id).slice(-6).toUpperCase()}
+            </strong>{' '}
+            —{' '}
+            {highlightedRequest.patient
+              ? `${highlightedRequest.patient.firstName} ${highlightedRequest.patient.lastName} (${highlightedRequest.patient.patientNumber})`
+              : 'Patient'}{' '}
+            • {highlightedRequest.tests?.map((t) => t.testName).join(', ')}
+          </span>
+          <button
+            type="button"
+            onClick={() => setHighlightedRequest(null)}
+            className="ml-4 text-xs font-semibold text-emerald-700 hover:underline"
           >
             Dismiss
           </button>

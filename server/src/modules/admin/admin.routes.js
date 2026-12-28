@@ -5,9 +5,17 @@ import { authorize } from '../../middleware/role.middleware.js';
 import { validate } from '../../middleware/validate.middleware.js';
 import {
   getReports,
+  getFinancialPerformance,
+  getDepartmentOverview,
   getAuditLogs,
   getSettings,
   updateSettings,
+  getAttentionSummary,
+  listUnavailableReports,
+  getUnavailableReportById,
+  updateUnavailableReportStatus,
+  updateReportStatusSchema,
+  getRecentActivities,
 } from './admin.controller.js';
 
 const router = Router();
@@ -28,8 +36,20 @@ const updateSettingsSchema = z.object({
 router.use(authenticate, verifyCsrf, authorize('admin'));
 
 router.get('/reports', getReports);
+router.get('/financial-performance', getFinancialPerformance);
+router.get('/department-overview', getDepartmentOverview);
 router.get('/audit-logs', getAuditLogs);
+router.get('/recent-activities', getRecentActivities);
 router.get('/settings', getSettings);
 router.patch('/settings', validate(updateSettingsSchema), updateSettings);
+
+router.get('/attention/summary', getAttentionSummary);
+router.get('/attention/unavailable-reports', listUnavailableReports);
+router.get('/attention/unavailable-reports/:id', getUnavailableReportById);
+router.patch(
+  '/attention/unavailable-reports/:id/status',
+  validate(updateReportStatusSchema),
+  updateUnavailableReportStatus
+);
 
 export default router;

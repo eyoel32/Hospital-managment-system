@@ -17,6 +17,10 @@ export const appointmentsApi = {
     const { data } = await api.patch(`/appointments/${id}/check-in`);
     return data.data.appointment;
   },
+  sendToDoctor: async (id) => {
+    const { data } = await api.patch(`/appointments/${id}/send-to-doctor`);
+    return data.data.appointment;
+  },
   cancel: async (id) => {
     const { data } = await api.patch(`/appointments/${id}/cancel`);
     return data.data.appointment;

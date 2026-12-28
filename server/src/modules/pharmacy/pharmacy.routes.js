@@ -9,11 +9,16 @@ import {
   createPrescription,
   listPrescriptions,
   acceptPrescription,
+  getPrescriptionReviewDetails,
+  startPrescriptionReview,
+  submitPrescriptionReview,
+  listUnavailableReports,
   dispensePrescription,
   listDispensings,
   createMedicineSchema,
   addBatchSchema,
   createPrescriptionSchema,
+  reviewPrescriptionSchema,
   dispenseSchema,
 } from './pharmacy.controller.js';
 
@@ -38,6 +43,27 @@ router.post(
   createPrescription
 );
 router.patch('/prescriptions/:id/accept', authorize('pharmacist', 'admin'), acceptPrescription);
+router.get(
+  '/prescriptions/:id/review',
+  authorize('pharmacist', 'admin'),
+  getPrescriptionReviewDetails
+);
+router.patch(
+  '/prescriptions/:id/start-review',
+  authorize('pharmacist', 'admin'),
+  startPrescriptionReview
+);
+router.post(
+  '/prescriptions/:id/review',
+  authorize('pharmacist', 'admin'),
+  validate(reviewPrescriptionSchema),
+  submitPrescriptionReview
+);
+router.get(
+  '/unavailable-reports',
+  authorize('pharmacist', 'doctor', 'admin'),
+  listUnavailableReports
+);
 
 router.get('/dispensings', authorize('pharmacist', 'admin'), listDispensings);
 router.post(

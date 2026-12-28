@@ -15,6 +15,9 @@ export function AuthProvider({ children }) {
     queryKey: ['auth', 'me'],
     queryFn: authApi.getMe,
     retry: false,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     staleTime: 5 * 60 * 1000,
   });
 

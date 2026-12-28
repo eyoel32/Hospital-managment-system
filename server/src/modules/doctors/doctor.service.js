@@ -2,6 +2,7 @@ import { Doctor } from '../../models/Doctor.js';
 import { User } from '../../models/User.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { recordAudit } from '../../utils/audit.js';
+import { emitToAdmin } from '../../socket/index.js';
 
 export async function createDoctor(data, actorId) {
   const user = await User.findById(data.userId);
@@ -32,6 +33,8 @@ export async function createDoctor(data, actorId) {
     resourceId: doctor._id,
     changes: { specialization: doctor.specialization, department: doctor.department },
   });
+
+  emitToAdmin('dashboard:update', { type: 'doctor_created', doctorId: doctor._id });
 
   return doctor.populate('user', 'fullName email role isActive');
 }
@@ -78,6 +81,8 @@ export async function updateDoctor(id, data, actorId) {
     resourceId: doctor._id,
     changes: data,
   });
+
+  emitToAdmin('dashboard:update', { type: 'doctor_updated', doctorId: doctor._id });
 
   return doctor.populate('user', 'fullName email role isActive');
 }

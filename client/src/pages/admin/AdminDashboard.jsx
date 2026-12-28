@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Users, CalendarCheck, Stethoscope, Banknote, AlertCircle } from 'lucide-react';
 import { dashboardApi } from '../../api/dashboard.api';
+import { getAddisToday } from '../../utils/date';
+import { formatETB } from '../../utils/currency';
 import { StatCard } from '../../components/common/StatCard';
 import { DashboardHeader } from '../../components/admin/DashboardHeader';
 import { ClinicOverviewChart } from '../../components/admin/ClinicOverviewChart';
@@ -9,13 +11,19 @@ import { PatientFlowChart } from '../../components/admin/PatientFlowChart';
 import { RecentActivities } from '../../components/admin/RecentActivities';
 import { DepartmentPerformance } from '../../components/admin/DepartmentPerformance';
 import { QuickActions } from '../../components/admin/QuickActions';
+import { FinancialPerformance } from '../../components/admin/FinancialPerformance';
+import { DepartmentOverview } from '../../components/admin/DepartmentOverview';
+import { AdministrativeAttention } from '../../components/admin/AdministrativeAttention';
+import { RecentHospitalActivity } from '../../components/admin/RecentHospitalActivity';
 
 export function AdminDashboard() {
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(() => getAddisToday());
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['dashboard', 'admin', selectedDate],
-    queryFn: dashboardApi.getStats,
+    queryFn: () => dashboardApi.getStats(selectedDate),
+    refetchInterval: 2 * 60 * 1000,
+    staleTime: 30 * 1000,
   });
 
   if (isLoading) {
@@ -41,7 +49,7 @@ export function AdminDashboard() {
         <AlertCircle className="h-10 w-10 text-[#EF4444]" />
         <h2 className="mt-3 text-base font-bold text-[#142B55]">Failed to load dashboard</h2>
         <p className="mt-1 text-sm text-[#64748B]">
-          Unable to fetch clinic statistics. Please try again.
+          {error?.response?.data?.message || 'Unable to fetch clinic statistics. Please try again.'}
         </p>
         <button
           type="button"
@@ -54,10 +62,10 @@ export function AdminDashboard() {
     );
   }
 
-  const totalPatients = data?.totalPatients ?? 0;
-  const totalAppointments = data?.totalAppointments ?? 0;
+  const patientsToday = data?.patientsToday ?? 0;
+  const appointmentsToday = data?.appointmentsToday ?? 0;
   const totalDoctors = data?.totalDoctors ?? 0;
-  const todaysRevenue = data?.todaysRevenue ?? 'ETB 14,850';
+  const todaysRevenueMinor = data?.todaysRevenue ?? 0;
 
   return (
     <div className="space-y-6">
@@ -66,54 +74,54 @@ export function AdminDashboard() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Today's Patients"
-          value={totalPatients}
+          value={patientsToday}
           icon={Users}
-          trend="+12.5%"
-          trendUp={true}
-          subtext="vs last week"
+          subtext={`registered on ${selectedDate}`}
           accent="blue"
         />
         <StatCard
           label="Appointments Today"
-          value={totalAppointments}
+          value={appointmentsToday}
           icon={CalendarCheck}
-          trend="+8.2%"
-          trendUp={true}
-          subtext="vs last week"
+          subtext={`scheduled on ${selectedDate}`}
           accent="purple"
         />
         <StatCard
           label="Total Doctors"
           value={totalDoctors}
           icon={Stethoscope}
-          trend="+2"
-          trendUp={true}
           subtext="active physicians"
           accent="emerald"
         />
         <StatCard
           label="Today's Revenue"
-          value={todaysRevenue}
+          value={formatETB(todaysRevenueMinor)}
           icon={Banknote}
-          trend="+14.1%"
-          trendUp={true}
-          subtext="in ETB"
+          subtext={`successful payments • ${selectedDate}`}
           accent="amber"
         />
       </div>
 
+      <FinancialPerformance selectedDate={selectedDate} />
+
+      <DepartmentOverview selectedDate={selectedDate} />
+
+      <AdministrativeAttention />
+
+      <RecentHospitalActivity />
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <ClinicOverviewChart />
+          <ClinicOverviewChart selectedDate={selectedDate} />
         </div>
         <div>
-          <PatientFlowChart />
+          <PatientFlowChart selectedDate={selectedDate} />
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <RecentActivities />
-        <DepartmentPerformance />
+        <DepartmentPerformance selectedDate={selectedDate} />
         <QuickActions />
       </div>
     </div>

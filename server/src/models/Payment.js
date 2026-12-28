@@ -43,11 +43,19 @@ const paymentSchema = new mongoose.Schema(
       enum: PAYMENT_STATUSES,
       default: 'successful',
     },
+    receiptNumber: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+    },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
 paymentSchema.index({ invoice: 1, createdAt: -1 });
+paymentSchema.index({ invoice: 1, status: 1 });
+paymentSchema.index({ status: 1, paidAt: -1 });
 paymentSchema.index({ patient: 1, paidAt: -1 });
 
 export const Payment = mongoose.model('Payment', paymentSchema);

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { pharmacyApi } from '../../api/pharmacy.api';
+import { STALE_TIME } from '../../utils/queryPolicies';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 
@@ -13,6 +14,7 @@ export function MedicineInventory() {
   const { data: medicines, isLoading } = useQuery({
     queryKey: ['medicines'],
     queryFn: pharmacyApi.listMedicines,
+    staleTime: STALE_TIME.DOCTORS,
   });
 
   const medForm = useForm();

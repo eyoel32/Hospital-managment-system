@@ -1,10 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '../../api/admin.api';
+import { STALE_TIME } from '../../utils/queryPolicies';
+
+function formatETB(minorUnits = 0) {
+  const major = Number(minorUnits || 0) / 100;
+  return `ETB ${major.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
 
 export function AdminReports() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['admin', 'reports'],
     queryFn: adminApi.getReports,
+    staleTime: STALE_TIME.FINANCIAL,
   });
 
   if (isLoading) {
@@ -46,10 +56,10 @@ export function AdminReports() {
         <div className="rounded-2xl bg-white p-6 shadow-xs ring-1 ring-slate-200/70">
           <h2 className="text-base font-bold text-[#142B55]">Financial Reports (ETB)</h2>
           <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
-            <div><dt className="text-[#64748B]">Daily Revenue</dt><dd className="text-xl font-bold text-[#10B981]">ETB {data.financial.dailyRevenue.toLocaleString()}</dd></div>
-            <div><dt className="text-[#64748B]">Weekly Revenue</dt><dd className="text-xl font-bold text-[#142B55]">ETB {data.financial.weeklyRevenue.toLocaleString()}</dd></div>
-            <div><dt className="text-[#64748B]">Monthly Revenue</dt><dd className="text-xl font-bold text-[#1677F2]">ETB {data.financial.monthlyRevenue.toLocaleString()}</dd></div>
-            <div><dt className="text-[#64748B]">Outstanding</dt><dd className="text-xl font-bold text-[#EF4444]">ETB {data.financial.outstandingBalance.toLocaleString()}</dd></div>
+            <div><dt className="text-[#64748B]">Daily Revenue</dt><dd className="text-xl font-bold text-[#10B981]">{formatETB(data.financial.dailyRevenue)}</dd></div>
+            <div><dt className="text-[#64748B]">Weekly Revenue</dt><dd className="text-xl font-bold text-[#142B55]">{formatETB(data.financial.weeklyRevenue)}</dd></div>
+            <div><dt className="text-[#64748B]">Monthly Revenue</dt><dd className="text-xl font-bold text-[#1677F2]">{formatETB(data.financial.monthlyRevenue)}</dd></div>
+            <div><dt className="text-[#64748B]">Outstanding</dt><dd className="text-xl font-bold text-[#EF4444]">{formatETB(data.financial.outstandingBalance)}</dd></div>
           </dl>
         </div>
 

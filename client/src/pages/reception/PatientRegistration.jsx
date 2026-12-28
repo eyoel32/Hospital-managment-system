@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { patientsApi } from '../../api/patients.api';
 import { doctorsApi } from '../../api/doctors.api';
+import { STALE_TIME } from '../../utils/queryPolicies';
 import { appointmentsApi } from '../../api/appointments.api';
 
 const ethiopianLocalRegex = /^0?[79]\d{8}$/;
@@ -50,6 +51,7 @@ export function PatientRegistration() {
   const { data: doctorsData } = useQuery({
     queryKey: ['doctors'],
     queryFn: () => doctorsApi.list(),
+    staleTime: STALE_TIME.DOCTORS,
   });
   const doctors = Array.isArray(doctorsData)
     ? doctorsData
@@ -109,7 +111,12 @@ export function PatientRegistration() {
     },
     onSuccess: (patient) => {
       queryClient.invalidateQueries({ queryKey: ['patients'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'patients'] });
+      queryClient.invalidateQueries({ queryKey: ['appointments'] });
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['cashier', 'invoices'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard', 'reception'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'admin'] });
       setSuccessMsg(
         `Registration completed for ${patient.firstName} ${patient.lastName}. Invoice sent to Cashier (unpaid). Visit status: awaiting_payment.`
       );
@@ -129,14 +136,28 @@ export function PatientRegistration() {
         </p>
       </div>
 
-      <form
-        onSubmit={handleSubmit((vals) => {
-          setServerError('');
-          setSuccessMsg('');
-          mutation.mutate(vals);
-        })}
-        className="space-y-6 rounded-2xl bg-white p-6 shadow-xs ring-1 ring-slate-200/70"
-      >
+      {successMsg ? (
+        <div className="space-y-4 rounded-2xl bg-white p-6 shadow-xs ring-1 ring-slate-200/70">
+          <div className="rounded-xl bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
+            {successMsg}
+          </div>
+          <button
+            type="button"
+            onClick={() => setSuccessMsg('')}
+            className="rounded-xl bg-[#1677F2] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-600"
+          >
+            Register Another Patient
+          </button>
+        </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit((vals) => {
+            setServerError('');
+            setSuccessMsg('');
+            mutation.mutate(vals);
+          })}
+          className="space-y-6 rounded-2xl bg-white p-6 shadow-xs ring-1 ring-slate-200/70"
+        >
         {serverError && (
           <div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{serverError}</div>
         )}
@@ -283,6 +304,7 @@ export function PatientRegistration() {
           {mutation.isPending ? 'Completing Registration...' : 'Complete Registration'}
         </button>
       </form>
+      )}
     </div>
   );
 }

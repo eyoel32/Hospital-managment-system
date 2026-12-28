@@ -40,6 +40,21 @@ export const dispenseSchema = z.object({
   prescriptionId: z.string().min(1),
 });
 
+export const reviewPrescriptionSchema = z.object({
+  reviewNotes: z.string().trim().max(500).optional().default(''),
+  items: z
+    .array(
+      z.object({
+        index: z.number().int().min(0),
+        availability: z.enum(['available', 'unavailable']),
+        confirmedQuantity: z.number().int().min(0).optional().default(0),
+        unitPrice: z.number().int().min(0).optional().default(0), // minor units entered by pharmacist
+        unavailabilityReason: z.string().trim().max(300).optional().default(''),
+      })
+    )
+    .min(1, 'At least one medicine review is required'),
+});
+
 export async function listMedicines(_req, res, next) {
   try {
     const medicines = await pharmacyService.listMedicines();
@@ -99,6 +114,50 @@ export async function acceptPrescription(req, res, next) {
   try {
     const prescription = await pharmacyService.acceptPrescription(req.params.id, req.user._id);
     res.status(200).json(new ApiResponse(200, { prescription }, 'Prescription accepted & billed'));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getPrescriptionReviewDetails(req, res, next) {
+  try {
+    const prescription = await pharmacyService.getPrescriptionReviewDetails(req.params.id);
+    res.status(200).json(new ApiResponse(200, { prescription }, 'Review details fetched'));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function startPrescriptionReview(req, res, next) {
+  try {
+    const prescription = await pharmacyService.startPrescriptionReview(
+      req.params.id,
+      req.user._id
+    );
+    res.status(200).json(new ApiResponse(200, { prescription }, 'Prescription under review'));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function submitPrescriptionReview(req, res, next) {
+  try {
+    const prescription = await pharmacyService.submitPrescriptionReview({
+      prescriptionId: req.params.id,
+      items: req.body.items,
+      reviewNotes: req.body.reviewNotes,
+      actorId: req.user._id,
+    });
+    res.status(200).json(new ApiResponse(200, { prescription }, 'Prescription review saved'));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function listUnavailableReports(req, res, next) {
+  try {
+    const reports = await pharmacyService.listUnavailableReports(req.user);
+    res.status(200).json(new ApiResponse(200, { reports }, 'Unavailable reports fetched'));
   } catch (error) {
     next(error);
   }

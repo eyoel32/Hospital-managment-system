@@ -8,6 +8,7 @@ import {
   getDoctorQueue,
   getAppointmentById,
   checkInAppointment,
+  sendToDoctor,
   cancelAppointment,
   bookAppointmentSchema,
 } from './appointment.controller.js';
@@ -21,6 +22,7 @@ router.get('/', authorize('receptionist', 'admin', 'doctor', 'cashier'), listApp
 router.get('/queue', authorize('doctor', 'admin', 'receptionist'), getDoctorQueue);
 router.get('/:id', authorize('receptionist', 'admin', 'doctor', 'cashier'), getAppointmentById);
 router.patch('/:id/check-in', authorize('receptionist', 'admin'), checkInAppointment);
+router.patch('/:id/send-to-doctor', authorize('cashier', 'admin'), sendToDoctor);
 router.patch('/:id/cancel', authorize('receptionist', 'admin'), cancelAppointment);
 
 export default router;

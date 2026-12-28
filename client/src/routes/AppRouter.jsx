@@ -25,9 +25,15 @@ import { AppointmentBooking } from '../pages/reception/AppointmentBooking';
 import { CashierDashboard } from '../pages/cashier/CashierDashboard';
 import { Invoices } from '../pages/cashier/Invoices';
 import { Payments } from '../pages/cashier/Payments';
+import { Receipts } from '../pages/cashier/Receipts';
 import { DoctorDashboard } from '../pages/doctor/DoctorDashboard';
 import { DoctorQueue } from '../pages/doctor/DoctorQueue';
 import { PatientExamination } from '../pages/doctor/PatientExamination';
+import { DoctorConsultations } from '../pages/doctor/DoctorConsultations';
+import { DoctorLabResults } from '../pages/doctor/DoctorLabResults';
+import { DoctorPrescriptions } from '../pages/doctor/DoctorPrescriptions';
+import { DoctorFollowUps } from '../pages/doctor/DoctorFollowUps';
+import { DoctorPatientHistory } from '../pages/doctor/DoctorPatientHistory';
 import { LaboratoryDashboard } from '../pages/laboratory/LaboratoryDashboard';
 import { TestCatalog } from '../pages/laboratory/TestCatalog';
 import { LabRequests } from '../pages/laboratory/LabRequests';
@@ -101,7 +107,12 @@ export function AppRouter() {
           <Route element={<RoleRoute allowedRoles={['doctor']} />}>
             <Route path="/doctor" element={<DoctorDashboard />} />
             <Route path="/doctor/queue" element={<DoctorQueue />} />
+            <Route path="/doctor/consultations" element={<DoctorConsultations />} />
             <Route path="/doctor/consultations/:id" element={<PatientExamination />} />
+            <Route path="/doctor/lab-results" element={<DoctorLabResults />} />
+            <Route path="/doctor/prescriptions" element={<DoctorPrescriptions />} />
+            <Route path="/doctor/follow-ups" element={<DoctorFollowUps />} />
+            <Route path="/doctor/history" element={<DoctorPatientHistory />} />
           </Route>
 
           <Route element={<RoleRoute allowedRoles={['lab_technician']} />}>
@@ -114,6 +125,7 @@ export function AppRouter() {
             <Route path="/cashier" element={<CashierDashboard />} />
             <Route path="/cashier/invoices" element={<Invoices />} />
             <Route path="/cashier/payments" element={<Payments />} />
+            <Route path="/cashier/receipts" element={<Receipts />} />
           </Route>
 
           <Route element={<RoleRoute allowedRoles={['pharmacist']} />}>

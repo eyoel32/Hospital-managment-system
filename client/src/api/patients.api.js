@@ -17,4 +17,8 @@ export const patientsApi = {
     const { data } = await api.patch(`/patients/${id}`, payload);
     return data.data.patient;
   },
+  getClinicalHistory: async (id) => {
+    const { data } = await api.get(`/patients/${id}/clinical-history`);
+    return data.data;
+  },
 };

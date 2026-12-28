@@ -71,6 +71,15 @@ export async function checkInAppointment(req, res, next) {
   }
 }
 
+export async function sendToDoctor(req, res, next) {
+  try {
+    const appointment = await appointmentService.sendToDoctor(req.params.id, req.user._id);
+    res.status(200).json(new ApiResponse(200, { appointment }, 'Patient sent to doctor queue'));
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function cancelAppointment(req, res, next) {
   try {
     const appointment = await appointmentService.cancelAppointment(req.params.id, req.user._id);

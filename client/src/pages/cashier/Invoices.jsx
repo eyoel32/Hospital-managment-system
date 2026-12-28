@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { billingApi } from '../../api/billing.api';
 import { laboratoryApi } from '../../api/laboratory.api';
+import { STALE_TIME } from '../../utils/queryPolicies';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -17,7 +19,9 @@ const paymentSchema = z.object({
 
 export function Invoices() {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [highlightedInvoice, setHighlightedInvoice] = useState(null);
   const [selectedLabReq, setSelectedLabReq] = useState(null);
   const [labPrices, setLabPrices] = useState({});
   const [serverError, setServerError] = useState('');
@@ -25,11 +29,13 @@ export function Invoices() {
   const { data, isLoading } = useQuery({
     queryKey: ['invoices'],
     queryFn: () => billingApi.listInvoices(),
+    staleTime: STALE_TIME.FINANCIAL,
   });
 
   const { data: awaitingLabRequests } = useQuery({
     queryKey: ['lab-requests', 'unpriced'],
     queryFn: () => laboratoryApi.listRequests({ status: 'awaiting_payment' }),
+    staleTime: STALE_TIME.LAB,
   });
 
   const unpricedLabRequests = (awaitingLabRequests || []).filter((r) => !r.invoice);
@@ -38,7 +44,9 @@ export function Invoices() {
     mutationFn: laboratoryApi.priceRequest,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['lab-requests', 'unpriced'] });
+      queryClient.invalidateQueries({ queryKey: ['cashier', 'lab-requests'] });
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['cashier', 'invoices'] });
       setSelectedLabReq(null);
       setLabPrices({});
     },
@@ -51,8 +59,13 @@ export function Invoices() {
     mutationFn: billingApi.recordPayment,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['cashier', 'invoices'] });
       queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['cashier', 'payments'] });
       queryClient.invalidateQueries({ queryKey: ['appointments'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'financial-performance'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] });
       setSelectedInvoice(null);
       reset();
     },
@@ -77,6 +90,24 @@ export function Invoices() {
     setSelectedInvoice(invoice);
     setValue('amountMajor', (invoice.totalAmount / 100).toFixed(2));
   };
+
+  useEffect(() => {
+    const invoiceId = searchParams.get('invoiceId');
+    const items = data?.items || [];
+    if (!invoiceId || isLoading || items.length === 0) return;
+
+    const target = items.find((inv) => String(inv._id) === String(invoiceId));
+    if (!target) return;
+
+    setHighlightedInvoice(target);
+    if (['unpaid', 'partially_paid'].includes(target.status)) {
+      openPayModal(target);
+    }
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('invoiceId');
+    setSearchParams(nextParams, { replace: true });
+  }, [searchParams, isLoading, data, setSearchParams]);
 
   const columns = [
     { key: 'invoiceNumber', label: 'Invoice #' },
@@ -167,6 +198,23 @@ export function Invoices() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {highlightedInvoice && (
+        <div className="flex items-center justify-between rounded-xl bg-blue-50 px-4 py-3 text-sm text-[#142B55] ring-1 ring-blue-200">
+          <span>
+            Opened from notification: <strong className="font-mono">{highlightedInvoice.invoiceNumber}</strong>{' '}
+            — {highlightedInvoice.patient ? `${highlightedInvoice.patient.firstName} ${highlightedInvoice.patient.lastName}` : 'Patient'}{' '}
+            ({(highlightedInvoice.totalAmount / 100).toFixed(2)} ETB, {highlightedInvoice.status})
+          </span>
+          <button
+            type="button"
+            onClick={() => setHighlightedInvoice(null)}
+            className="text-xs font-semibold text-[#1677F2] hover:underline"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 

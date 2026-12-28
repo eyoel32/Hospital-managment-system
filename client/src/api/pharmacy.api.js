@@ -21,9 +21,29 @@ export const pharmacyApi = {
     const { data } = await api.post('/pharmacy/prescriptions', payload);
     return data.data.prescription;
   },
-  acceptPrescription: async (id) => {
+  acceptPrescription: async (idOrPayload) => {
+    const id = typeof idOrPayload === 'string' ? idOrPayload : idOrPayload.id;
     const { data } = await api.patch(`/pharmacy/prescriptions/${id}/accept`);
     return data.data.prescription;
+  },
+  getReviewDetails: async (id) => {
+    const { data } = await api.get(`/pharmacy/prescriptions/${id}/review`);
+    return data.data.prescription;
+  },
+  startReview: async (id) => {
+    const { data } = await api.patch(`/pharmacy/prescriptions/${id}/start-review`);
+    return data.data.prescription;
+  },
+  submitReview: async ({ id, items, reviewNotes }) => {
+    const { data } = await api.post(`/pharmacy/prescriptions/${id}/review`, {
+      items,
+      reviewNotes,
+    });
+    return data.data.prescription;
+  },
+  listUnavailableReports: async () => {
+    const { data } = await api.get('/pharmacy/unavailable-reports');
+    return data.data.reports;
   },
   dispense: async (prescriptionId) => {
     const { data } = await api.post('/pharmacy/dispensings', { prescriptionId });

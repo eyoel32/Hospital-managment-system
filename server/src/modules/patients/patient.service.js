@@ -2,6 +2,7 @@ import { Patient } from '../../models/Patient.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { generatePrefixedId } from '../../utils/generateId.js';
 import { recordAudit } from '../../utils/audit.js';
+import { emitToAdmin } from '../../socket/index.js';
 
 export async function createPatient(data, actorId) {
   const dob = new Date(data.dateOfBirth);
@@ -34,6 +35,8 @@ export async function createPatient(data, actorId) {
     changes: { patientNumber: patient.patientNumber },
   });
 
+  emitToAdmin('dashboard:update', { type: 'patient_created', patientId: patient._id });
+
   return patient;
 }
 
@@ -50,7 +53,12 @@ export async function listPatients({ search, page = 1, limit = 20 }) {
 
   const skip = (page - 1) * limit;
   const [items, total] = await Promise.all([
-    Patient.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    Patient.find(filter)
+      .select('patientNumber firstName lastName dateOfBirth gender phone address createdAt')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
     Patient.countDocuments(filter),
   ]);
 

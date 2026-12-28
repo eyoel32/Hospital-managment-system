@@ -5,14 +5,15 @@ import { Consultation } from '../../models/Consultation.js';
 import { Doctor } from '../../models/Doctor.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { recordAudit } from '../../utils/audit.js';
-import { createInvoice } from '../billing/billing.service.js';
+import { createInvoice, notifyCashierOfUnpaidInvoice } from '../billing/billing.service.js';
 
 // Roles allowed to see results before they are released.
 const RESULT_VIEW_ROLES = ['lab_technician', 'admin'];
 
 export async function listLabTests({ isActive = true } = {}) {
   const filter = {};
-  if (typeof isActive === 'boolean') filter.isActive = isActive;
+  if (isActive === true) filter.isActive = { $ne: false };
+  else if (isActive === false) filter.isActive = false;
   return LabTest.find(filter).sort({ name: 1 });
 }
 
@@ -273,6 +274,10 @@ export async function priceLabRequest({ id, prices, user }) {
     });
   } finally {
     await session.endSession();
+  }
+
+  if (result?.invoice?._id) {
+    await notifyCashierOfUnpaidInvoice(result.invoice._id);
   }
 
   return result;

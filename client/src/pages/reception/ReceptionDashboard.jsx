@@ -2,9 +2,6 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
-  Search,
-  Lock,
-  Unlock,
   UserPlus,
   Calendar,
   Clock,
@@ -31,67 +28,15 @@ function getWaitMinutes(isoDate) {
 }
 
 export function ReceptionDashboard() {
-  const { user, login } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState('All Today');
-  const [isLocked, setIsLocked] = useState(false);
-  const [unlockPassword, setUnlockPassword] = useState('');
-  const [unlockError, setUnlockError] = useState('');
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['dashboard', 'reception'],
     queryFn: dashboardApi.getStats,
     refetchInterval: 15000,
   });
-
-  const handleUnlock = async (e) => {
-    e.preventDefault();
-    setUnlockError('');
-    try {
-      await login({ email: user?.email, password: unlockPassword });
-      setIsLocked(false);
-      setUnlockPassword('');
-    } catch {
-      setUnlockError('Invalid password. Please try again.');
-    }
-  };
-
-  if (isLocked) {
-    return (
-      <div className="flex min-h-[70vh] items-center justify-center">
-        <form
-          onSubmit={handleUnlock}
-          className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-lg ring-1 ring-slate-200"
-        >
-          <div className="flex items-center gap-3 text-[#142B55]">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#1677F2]">
-              <Lock className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold">Reception Desk Locked</h2>
-              <p className="text-xs text-[#64748B]">{user?.fullName}</p>
-            </div>
-          </div>
-          {unlockError && <p className="text-xs font-medium text-red-600">{unlockError}</p>}
-          <input
-            type="password"
-            required
-            placeholder="Enter your password to unlock..."
-            value={unlockPassword}
-            onChange={(e) => setUnlockPassword(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-[#1677F2] focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1677F2] py-2.5 text-sm font-semibold text-white hover:bg-blue-600"
-          >
-            <Unlock className="h-4 w-4" /> Unlock Desk
-          </button>
-        </form>
-      </div>
-    );
-  }
 
   if (isLoading) return <div className="p-6 text-sm text-slate-500">Loading reception dashboard...</div>;
   if (isError) return <div className="p-6 text-sm text-red-600">Failed to load dashboard.</div>;
@@ -111,17 +56,9 @@ export function ReceptionDashboard() {
     'Completed',
   ];
 
-  const filteredFlow = liveFlow.filter((row) => {
-    const matchesStage = stageFilter === 'All Today' || row.stage === stageFilter;
-    const q = search.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      row.patient?.firstName?.toLowerCase().includes(q) ||
-      row.patient?.lastName?.toLowerCase().includes(q) ||
-      row.patient?.patientNumber?.toLowerCase().includes(q) ||
-      row.patient?.phone?.includes(q);
-    return matchesStage && matchesSearch;
-  });
+  const filteredFlow = liveFlow.filter(
+    (row) => stageFilter === 'All Today' || row.stage === stageFilter
+  );
 
   return (
     <div className="space-y-6">
@@ -134,16 +71,6 @@ export function ReceptionDashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, MRN, +251..."
-              className="w-56 rounded-xl border border-slate-200 bg-[#F4F7FD] py-2 pl-9 pr-3 text-xs focus:border-[#1677F2] focus:bg-white focus:outline-none"
-            />
-          </div>
           <button
             onClick={() => navigate('/reception/register')}
             className="flex items-center gap-1.5 rounded-xl bg-[#1677F2] px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-600"
@@ -155,12 +82,6 @@ export function ReceptionDashboard() {
             className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#142B55] hover:bg-slate-50"
           >
             <Calendar className="h-3.5 w-3.5" /> Today&apos;s Appointments
-          </button>
-          <button
-            onClick={() => setIsLocked(true)}
-            className="flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-          >
-            <Lock className="h-3.5 w-3.5" /> Lock Desk
           </button>
         </div>
       </div>

@@ -15,6 +15,7 @@ import laboratoryRoutes from './modules/laboratory/laboratory.routes.js';
 import pharmacyRoutes from './modules/pharmacy/pharmacy.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import adminRoutes from './modules/admin/admin.routes.js';
+import notificationRoutes from './modules/notifications/notification.routes.js';
 
 const app = express();
 
@@ -43,6 +44,7 @@ app.use('/api/v1/laboratory', laboratoryRoutes);
 app.use('/api/v1/pharmacy', pharmacyRoutes);
 app.use('/api/v1/dashboard', dashboardRoutes);
 app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

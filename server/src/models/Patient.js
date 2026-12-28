@@ -53,5 +53,6 @@ const patientSchema = new mongoose.Schema(
 
 patientSchema.index({ firstName: 1, lastName: 1, dateOfBirth: 1, phone: 1 });
 patientSchema.index({ phone: 1 });
+patientSchema.index({ createdAt: -1 });
 
 export const Patient = mongoose.model('Patient', patientSchema);

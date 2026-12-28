@@ -11,27 +11,54 @@ import { Dispensing } from '../../models/Dispensing.js';
 import { Invoice } from '../../models/Invoice.js';
 import { Payment } from '../../models/Payment.js';
 import { ApiError } from '../../utils/ApiError.js';
+import { ADDIS_TZ, getAddisBoundaries } from '../../utils/timezone.js';
 
-function getTodayRange() {
-  const now = new Date();
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 1);
-  return { start, end };
-}
-
-export async function getDashboardStats(user) {
-  const { start, end } = getTodayRange();
+export async function getDashboardStats(user, { date } = {}) {
+  const { dateStr, todayStart: start, tomorrowStart: end } = getAddisBoundaries(date);
 
   switch (user.role) {
     case 'admin': {
-      const [totalPatients, totalDoctors, totalStaff, totalAppointments] = await Promise.all([
-        Patient.countDocuments(),
+      const [
+        patientsToday,
+        appointmentsToday,
+        totalDoctors,
+        totalStaff,
+        revenueAgg,
+      ] = await Promise.all([
+        Patient.countDocuments({ createdAt: { $gte: start, $lt: end } }),
+        Appointment.countDocuments({
+          appointmentDate: { $gte: start, $lt: end },
+          status: { $ne: 'cancelled' },
+        }),
         Doctor.countDocuments({ isActive: true }),
         User.countDocuments({ isActive: true }),
-        Appointment.countDocuments(),
+        Payment.aggregate([
+          {
+            $match: {
+              status: 'successful',
+              paidAt: { $gte: start, $lt: end },
+            },
+          },
+          {
+            $group: {
+              _id: null,
+              total: { $sum: '$amount' },
+            },
+          },
+        ]),
       ]);
-      return { totalPatients, totalDoctors, totalStaff, totalAppointments };
+
+      const todaysRevenue = revenueAgg[0]?.total || 0;
+
+      return {
+        date: dateStr,
+        timezone: ADDIS_TZ,
+        patientsToday,
+        appointmentsToday,
+        totalDoctors,
+        totalStaff,
+        todaysRevenue,
+      };
     }
 
     case 'receptionist': {
@@ -139,21 +166,79 @@ export async function getDashboardStats(user) {
       const doctor = await Doctor.findOne({ user: user._id });
       if (!doctor) throw new ApiError(404, 'Doctor profile not found');
 
-      const [todaysQueue, waitingPatients, inConsultationPatients, pendingLabResults] =
-        await Promise.all([
-          Appointment.countDocuments({
-            doctor: doctor._id,
-            appointmentDate: { $gte: start, $lt: end },
-            status: { $in: ['confirmed', 'waiting', 'in_consultation'] },
-          }),
-          Appointment.countDocuments({ doctor: doctor._id, status: 'waiting' }),
-          Consultation.countDocuments({ doctor: doctor._id, status: 'in_progress' }),
-          LabRequest.countDocuments({
-            doctor: doctor._id,
-            status: { $nin: ['released', 'cancelled'] },
-          }),
-        ]);
-      return { todaysQueue, waitingPatients, inConsultationPatients, pendingLabResults };
+      const [
+        todaysQueue,
+        waitingPatients,
+        inConsultationPatients,
+        pendingLabResults,
+        todaysQueueList,
+        awaitingReviewList,
+        recentConsultations,
+        upcomingFollowUps,
+        pendingLabReviewsList,
+      ] = await Promise.all([
+        Appointment.countDocuments({
+          doctor: doctor._id,
+          appointmentDate: { $gte: start, $lt: end },
+          status: { $in: ['confirmed', 'waiting', 'in_consultation'] },
+        }),
+        Appointment.countDocuments({ doctor: doctor._id, status: 'waiting' }),
+        Consultation.countDocuments({ doctor: doctor._id, status: 'in_progress' }),
+        LabRequest.countDocuments({
+          doctor: doctor._id,
+          status: { $nin: ['released', 'cancelled'] },
+        }),
+        Appointment.find({
+          doctor: doctor._id,
+          appointmentDate: { $gte: start, $lt: end },
+          status: { $in: ['confirmed', 'waiting', 'in_consultation'] },
+        })
+          .sort({ bookedAt: 1 })
+          .limit(10)
+          .populate('patient', 'patientNumber firstName lastName phone'),
+        Consultation.find({ doctor: doctor._id, status: 'awaiting_results' })
+          .sort({ updatedAt: -1 })
+          .limit(10)
+          .populate('patient', 'patientNumber firstName lastName')
+          .populate('appointment', 'appointmentDate startTime'),
+        Consultation.find({ doctor: doctor._id })
+          .sort({ updatedAt: -1 })
+          .limit(8)
+          .populate('patient', 'patientNumber firstName lastName')
+          .populate('appointment', 'appointmentDate startTime'),
+        Appointment.find({
+          doctor: doctor._id,
+          appointmentDate: { $gte: end },
+          status: { $in: ['pending_payment', 'confirmed'] },
+        })
+          .sort({ appointmentDate: 1, startTime: 1 })
+          .limit(8)
+          .populate('patient', 'patientNumber firstName lastName phone'),
+        LabRequest.find({
+          doctor: doctor._id,
+          status: { $ne: 'cancelled' },
+        })
+          .sort({ createdAt: -1 })
+          .limit(8)
+          .populate('patient', 'patientNumber firstName lastName'),
+      ]);
+      return {
+        doctorProfile: {
+          fullName: doctor.fullName,
+          specialization: doctor.specialization || doctor.department || 'General Medicine',
+          room: doctor.room || null,
+          isActive: doctor.isActive,
+        },
+        todaysQueue,
+        waitingPatients,
+        inConsultationPatients,
+        pendingLabResults,
+        todaysQueueList,
+        awaitingReviewList,
+        recentConsultations,
+        upcomingFollowUps,
+        pendingLabReviewsList,
+      };
     }
 
     case 'lab_technician': {
@@ -198,7 +283,9 @@ export async function getDashboardStats(user) {
       const [unpaidInvoices, partiallyPaidInvoices, todaysPayments] = await Promise.all([
         Invoice.countDocuments({ status: 'unpaid' }),
         Invoice.countDocuments({ status: 'partially_paid' }),
-        Payment.find({ status: 'successful', paidAt: { $gte: start, $lt: end } }),
+        Payment.find({ status: 'successful', paidAt: { $gte: start, $lt: end } })
+          .select('amount')
+          .lean(),
       ]);
       const todaysRevenue = todaysPayments.reduce((sum, p) => sum + p.amount, 0);
       return {

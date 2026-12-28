@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { doctorsApi } from '../../api/doctors.api';
+import { STALE_TIME } from '../../utils/queryPolicies';
 import { usersApi } from '../../api/users.api';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
@@ -24,12 +25,14 @@ export function DoctorManagement() {
   const { data: doctorsData, isLoading } = useQuery({
     queryKey: ['doctors'],
     queryFn: () => doctorsApi.list(),
+    staleTime: STALE_TIME.DOCTORS,
   });
 
   const { data: doctorUsersData } = useQuery({
     queryKey: ['users', 'doctor-role'],
     queryFn: () => usersApi.list({ role: 'doctor', isActive: true, limit: 100 }),
     enabled: isModalOpen,
+    staleTime: STALE_TIME.DOCTORS,
   });
 
   const createMutation = useMutation({
@@ -42,6 +45,8 @@ export function DoctorManagement() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['doctors'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'admin'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] });
       setIsModalOpen(false);
       reset();
     },
@@ -54,6 +59,8 @@ export function DoctorManagement() {
     mutationFn: ({ id, isActive }) => doctorsApi.update({ id, isActive }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['doctors'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'admin'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] });
     },
   });
 

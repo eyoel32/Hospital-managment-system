@@ -1,4 +1,4 @@
-export function DataTable({ columns, data, isLoading, emptyMessage = 'No records found.' }) {
+export function DataTable({ columns, data, isLoading, emptyMessage = 'No records found.', onRowClick }) {
   if (isLoading) {
     return (
       <div className="rounded-xl bg-white p-8 text-center text-sm text-slate-500 ring-1 ring-slate-200">
@@ -30,7 +30,11 @@ export function DataTable({ columns, data, isLoading, emptyMessage = 'No records
           </thead>
           <tbody className="divide-y divide-slate-100 bg-white">
             {data.map((row, idx) => (
-              <tr key={row._id || idx} className="hover:bg-slate-50">
+              <tr
+                key={row._id || idx}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                className={`hover:bg-[#F4F7FD] ${onRowClick ? 'cursor-pointer' : ''}`}
+              >
                 {columns.map((col) => (
                   <td key={col.key} className="whitespace-nowrap px-4 py-3 text-slate-700">
                     {col.render ? col.render(row) : row[col.key]}

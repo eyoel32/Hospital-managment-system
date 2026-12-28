@@ -1,8 +1,9 @@
 import { api } from './axios';
 
 export const dashboardApi = {
-  getStats: async () => {
-    const { data } = await api.get('/dashboard');
+  getStats: async (date) => {
+    const params = typeof date === 'string' && date.trim() ? { date: date.trim() } : undefined;
+    const { data } = await api.get('/dashboard', { params });
     return data.data;
   },
 };

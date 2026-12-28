@@ -30,5 +30,7 @@ const auditLogSchema = new mongoose.Schema(
 
 auditLogSchema.index({ resourceType: 1, resourceId: 1 });
 auditLogSchema.index({ user: 1, createdAt: -1 });
+auditLogSchema.index({ createdAt: -1, _id: -1 });
+auditLogSchema.index({ action: 1, createdAt: -1, _id: -1 });
 
 export const AuditLog = mongoose.model('AuditLog', auditLogSchema);

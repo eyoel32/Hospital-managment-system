@@ -5,12 +5,17 @@ const dispensingItemSchema = new mongoose.Schema(
     medicine: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Medicine',
-      required: true,
+      required: false,
+    },
+    medicineName: {
+      type: String,
+      trim: true,
+      default: '',
     },
     batch: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'MedicineBatch',
-      required: true,
+      required: false,
     },
     quantity: { type: Number, required: true, min: 1 },
     unitPrice: { type: Number, required: true, min: 0 }, // minor units

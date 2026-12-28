@@ -7,9 +7,27 @@ const ACCENT_STYLES = {
   amber: 'bg-amber-50 text-[#F59E0B]',
 };
 
-export function StatCard({ label, value, subtext, icon: Icon, trend, trendUp = true, accent = 'blue' }) {
+export function StatCard({
+  label,
+  value,
+  subtext,
+  icon: Icon,
+  trend,
+  trendUp = true,
+  accent = 'blue',
+  onClick,
+  active = false,
+}) {
+  const interactive = typeof onClick === 'function';
+  const Wrapper = interactive ? 'button' : 'div';
   return (
-    <div className="flex flex-col justify-between rounded-2xl bg-white p-5 shadow-xs ring-1 ring-slate-200/70 transition-shadow hover:shadow-md">
+    <Wrapper
+      type={interactive ? 'button' : undefined}
+      onClick={onClick}
+      className={`flex w-full flex-col justify-between rounded-2xl bg-white p-5 text-left shadow-xs ring-1 transition-all ${
+        active ? 'ring-2 ring-[#1677F2] shadow-md' : 'ring-slate-200/70 hover:shadow-md'
+      } ${interactive ? 'cursor-pointer hover:-translate-y-0.5' : ''}`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-[#64748B]">{label}</p>
@@ -38,6 +56,6 @@ export function StatCard({ label, value, subtext, icon: Icon, trend, trendUp = t
           {subtext && <span className="text-[#64748B]">{subtext}</span>}
         </div>
       )}
-    </div>
+    </Wrapper>
   );
 }

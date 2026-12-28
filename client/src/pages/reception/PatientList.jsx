@@ -2,14 +2,18 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { patientsApi } from '../../api/patients.api';
+import { useDebounce } from '../../hooks/useDebounce';
+import { STALE_TIME } from '../../utils/queryPolicies';
 import { DataTable } from '../../components/common/DataTable';
 
 export function PatientList() {
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300).trim();
 
   const { data, isLoading } = useQuery({
-    queryKey: ['patients', search],
-    queryFn: () => patientsApi.list({ search: search || undefined }),
+    queryKey: ['patients', debouncedSearch],
+    queryFn: () => patientsApi.list({ search: debouncedSearch || undefined }),
+    staleTime: STALE_TIME.PATIENTS,
   });
 
   const columns = [

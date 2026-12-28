@@ -17,4 +17,24 @@ export const consultationsApi = {
     const { data } = await api.get('/consultations/awaiting-review');
     return data.data.consultations;
   },
+  listFollowUps: async () => {
+    const { data } = await api.get('/consultations/follow-ups');
+    return data.data.followUpPlans;
+  },
+  createFollowUp: async ({ consultationId, ...payload }) => {
+    const { data } = await api.post(`/consultations/${consultationId}/follow-up`, payload);
+    return data.data.followUpPlan;
+  },
+  scheduleFollowUp: async ({ followUpPlanId, ...payload }) => {
+    const { data } = await api.post(`/consultations/follow-ups/${followUpPlanId}/schedule`, payload);
+    return data.data;
+  },
+  rejectFollowUp: async ({ followUpPlanId, reason }) => {
+    const { data } = await api.patch(`/consultations/follow-ups/${followUpPlanId}/reject`, { reason });
+    return data.data.followUpPlan;
+  },
+  cancelFollowUp: async ({ followUpPlanId, reason }) => {
+    const { data } = await api.patch(`/consultations/follow-ups/${followUpPlanId}/cancel`, { reason });
+    return data.data.followUpPlan;
+  },
 };

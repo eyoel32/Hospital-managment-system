@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '../../api/admin.api';
+import { STALE_TIME } from '../../utils/queryPolicies';
 
 export function AdminSettings() {
   const queryClient = useQueryClient();
   const { data: settings, isLoading } = useQuery({
     queryKey: ['admin', 'settings'],
     queryFn: adminApi.getSettings,
+    staleTime: STALE_TIME.REFERENCE,
   });
 
   const [form, setForm] = useState({

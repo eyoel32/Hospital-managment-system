@@ -72,6 +72,7 @@ const appointmentSchema = new mongoose.Schema(
 
 appointmentSchema.index({ doctor: 1, appointmentDate: 1, startTime: 1, endTime: 1 });
 appointmentSchema.index({ doctor: 1, status: 1, bookedAt: 1, _id: 1 });
+appointmentSchema.index({ appointmentDate: 1, status: 1 });
 appointmentSchema.index({ patient: 1, appointmentDate: -1 });
 
 export const Appointment = mongoose.model('Appointment', appointmentSchema);

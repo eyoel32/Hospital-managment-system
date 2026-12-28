@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { laboratoryApi } from '../../api/laboratory.api';
+import { STALE_TIME } from '../../utils/queryPolicies';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -23,6 +24,7 @@ export function TestCatalog() {
   const { data: tests, isLoading } = useQuery({
     queryKey: ['lab-tests'],
     queryFn: () => laboratoryApi.listTests(),
+    staleTime: STALE_TIME.REFERENCE,
   });
 
   const createMutation = useMutation({
