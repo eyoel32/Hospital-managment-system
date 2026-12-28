@@ -93,6 +93,14 @@ export const AUDIT_ACTION_MAP = {
   // Administration
   CREATE_USER: { department: 'administration', description: 'Staff account created' },
   UPDATE_USER: { department: 'administration', description: 'Staff account updated' },
+  RESET_STAFF_PASSWORD: {
+    department: 'administration',
+    description: 'Staff password reset by administrator',
+  },
+  CHANGE_PASSWORD: {
+    department: 'administration',
+    description: 'Staff password changed',
+  },
   CREATE_DOCTOR: { department: 'administration', description: 'Doctor profile created' },
   UPDATE_DOCTOR: { department: 'administration', description: 'Doctor profile updated' },
   UPDATE_CLINIC_SETTINGS: {

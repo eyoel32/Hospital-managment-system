@@ -3,7 +3,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { Copy, Check, KeyRound } from 'lucide-react';
 import { usersApi } from '../../api/users.api';
+import { useAuth } from '../../contexts/AuthContext';
+import { useDebounce } from '../../hooks/useDebounce';
 import { DataTable } from '../../components/common/DataTable';
 import { Modal } from '../../components/common/Modal';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -19,13 +22,22 @@ const createStaffSchema = z.object({
 
 export function StaffManagement() {
   const queryClient = useQueryClient();
+  const { user: currentUser } = useAuth();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300).trim();
   const [serverError, setServerError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  // Reset password modal state (temporary password is kept only in memory until dismissed)
+  const [resetTarget, setResetTarget] = useState(null);
+  const [resetResult, setResetResult] = useState(null);
+  const [resetError, setResetError] = useState('');
+  const [copied, setCopied] = useState(false);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['users', search],
-    queryFn: () => usersApi.list({ search: search || undefined }),
+    queryKey: ['users', debouncedSearch],
+    queryFn: () => usersApi.list({ search: debouncedSearch || undefined }),
   });
 
   const createMutation = useMutation({
@@ -46,6 +58,40 @@ export function StaffManagement() {
       queryClient.invalidateQueries({ queryKey: ['users'] });
     },
   });
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: usersApi.resetPassword,
+    onSuccess: (result) => {
+      setResetError('');
+      setResetResult(result);
+      setCopied(false);
+      setSuccessMsg(
+        `Temporary password generated for ${result.user.fullName}. They will be required to change it on their next login.`
+      );
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+    },
+    onError: (err) => {
+      setResetError(err.response?.data?.message || 'Failed to reset staff password');
+    },
+  });
+
+  const closeResetModal = () => {
+    setResetTarget(null);
+    setResetResult(null);
+    setResetError('');
+    setCopied(false);
+  };
+
+  const handleCopyTempPassword = async () => {
+    if (!resetResult?.temporaryPassword) return;
+    try {
+      await navigator.clipboard.writeText(resetResult.temporaryPassword);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setResetError('Unable to copy automatically. Please select and copy the password manually.');
+    }
+  };
 
   const {
     register,
@@ -68,19 +114,50 @@ export function StaffManagement() {
     {
       key: 'isActive',
       label: 'Status',
-      render: (row) => <StatusBadge status={row.isActive ? 'active' : 'inactive'} />,
+      render: (row) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge status={row.isActive ? 'active' : 'inactive'} />
+          {row.mustChangePassword && (
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200">
+              Password Reset Pending
+            </span>
+          )}
+        </div>
+      ),
     },
     {
       key: 'actions',
       label: 'Actions',
-      render: (row) => (
-        <button
-          onClick={() => toggleActiveMutation.mutate({ id: row._id, isActive: !row.isActive })}
-          className="text-xs font-medium text-teal-600 hover:text-teal-800"
-        >
-          {row.isActive ? 'Deactivate' : 'Activate'}
-        </button>
-      ),
+      render: (row) => {
+        const isSelf = String(row._id) === String(currentUser?._id);
+        const canReset = row.isActive && !isSelf;
+        return (
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => toggleActiveMutation.mutate({ id: row._id, isActive: !row.isActive })}
+              className="text-xs font-medium text-teal-600 hover:text-teal-800"
+            >
+              {row.isActive ? 'Deactivate' : 'Activate'}
+            </button>
+            {canReset && (
+              <button
+                type="button"
+                onClick={() => {
+                  setResetError('');
+                  setResetResult(null);
+                  setCopied(false);
+                  setResetTarget(row);
+                }}
+                className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-900"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                Reset Password
+              </button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -92,6 +169,7 @@ export function StaffManagement() {
           <p className="text-sm text-slate-500">Manage hospital staff accounts and roles</p>
         </div>
         <button
+          type="button"
           onClick={() => {
             setServerError('');
             setIsModalOpen(true);
@@ -101,6 +179,19 @@ export function StaffManagement() {
           Add Staff
         </button>
       </div>
+
+      {successMsg && (
+        <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <span>{successMsg}</span>
+          <button
+            type="button"
+            onClick={() => setSuccessMsg('')}
+            className="text-xs font-semibold text-emerald-700 hover:text-emerald-900"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <input
         type="text"
@@ -180,6 +271,82 @@ export function StaffManagement() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(resetTarget)}
+        onClose={closeResetModal}
+        title={resetResult ? 'Temporary Password Generated' : 'Reset Staff Password'}
+      >
+        {!resetResult ? (
+          <div className="space-y-4">
+            {resetError && (
+              <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{resetError}</div>
+            )}
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <p>
+                You are about to reset the password for{' '}
+                <span className="font-semibold">{resetTarget?.fullName}</span> (
+                <span className="capitalize">{resetTarget?.role?.replace('_', ' ')}</span>).
+              </p>
+              <p className="mt-2 text-xs text-amber-800">
+                Their current password will be permanently replaced, any active session will be
+                invalidated, and they will be forced to set a new password upon logging in with the
+                temporary password.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={closeResetModal}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={resetPasswordMutation.isPending}
+                onClick={() => resetPasswordMutation.mutate(resetTarget._id)}
+                className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                {resetPasswordMutation.isPending ? 'Resetting...' : 'Confirm Reset'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {resetError && (
+              <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{resetError}</div>
+            )}
+            <p className="text-sm text-slate-700">
+              Share this temporary password securely with{' '}
+              <span className="font-semibold">{resetResult.user.fullName}</span>. It will only be
+              shown <strong>once</strong> and cannot be retrieved after closing this dialog.
+            </p>
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5">
+              <code className="select-all font-mono text-base font-bold tracking-wider text-slate-900">
+                {resetResult.temporaryPassword}
+              </code>
+              <button
+                type="button"
+                onClick={handleCopyTempPassword}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+              >
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? 'Copied' : 'Copy Password'}
+              </button>
+            </div>
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={closeResetModal}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

@@ -53,9 +53,10 @@ export function PatientRegistration() {
     queryFn: () => doctorsApi.list(),
     staleTime: STALE_TIME.DOCTORS,
   });
-  const doctors = Array.isArray(doctorsData)
+  const rawDoctors = Array.isArray(doctorsData)
     ? doctorsData
     : doctorsData?.items || doctorsData?.doctors || [];
+  const doctors = rawDoctors.filter((d) => d.isActive && d.user?.isActive !== false);
 
   const {
     register,
@@ -260,7 +261,7 @@ export function PatientRegistration() {
               <option value="">-- Select Doctor --</option>
               {doctors.map((d) => (
                 <option key={d._id} value={d._id}>
-                  {d.fullName} ({d.department || 'General'})
+                  {d.user?.fullName || d.fullName || 'Unnamed Doctor'} ({d.department || 'General'})
                 </option>
               ))}
             </select>
@@ -275,7 +276,7 @@ export function PatientRegistration() {
               readOnly
               value={
                 selectedDoctor
-                  ? `${selectedDoctor.isActive ? 'Available' : 'Unavailable'} • ${selectedDoctor.room || 'Room 101'}`
+                  ? `${selectedDoctor.isActive ? 'Available' : 'Unavailable'} • ${selectedDoctor.specialization || selectedDoctor.department || 'General'}${selectedDoctor.consultationFee != null ? ` • ETB ${(selectedDoctor.consultationFee / 100).toFixed(2)}` : ''}`
                   : 'Select a doctor to view availability'
               }
               className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-[#64748B]"

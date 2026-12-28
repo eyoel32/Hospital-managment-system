@@ -45,9 +45,17 @@ export function initSocket(httpServer) {
       }
 
       const decoded = jwt.verify(token, env.JWT_SECRET);
-      const user = await User.findById(decoded.sub).select('_id role fullName isActive').lean();
+      const user = await User.findById(decoded.sub)
+        .select('_id role fullName isActive tokenVersion mustChangePassword')
+        .lean();
       if (!user || !user.isActive) {
         return next(new Error('User account is inactive or not found'));
+      }
+      if ((decoded.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
+        return next(new Error('Invalid or expired authentication token'));
+      }
+      if (user.mustChangePassword) {
+        return next(new Error('Password change required'));
       }
 
       socket.user = {

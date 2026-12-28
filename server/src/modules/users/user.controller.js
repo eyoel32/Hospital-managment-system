@@ -59,3 +59,14 @@ export async function updateUser(req, res, next) {
     next(error);
   }
 }
+
+export async function resetStaffPassword(req, res, next) {
+  try {
+    const result = await userService.resetStaffPassword(req.params.id, req.user._id);
+    res
+      .status(200)
+      .json(new ApiResponse(200, result, 'Staff password reset successfully'));
+  } catch (error) {
+    next(error);
+  }
+}

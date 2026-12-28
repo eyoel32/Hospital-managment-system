@@ -36,7 +36,9 @@ export function Login() {
     setServerError('');
     try {
       const data = await login(values);
-      const target = ROLE_HOME[data.user.role] || '/';
+      const target = data.user.mustChangePassword
+        ? '/change-password'
+        : ROLE_HOME[data.user.role] || '/';
       navigate(target, { replace: true });
     } catch (err) {
       setServerError(err.response?.data?.message || 'Login failed');

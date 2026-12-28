@@ -7,6 +7,7 @@ import {
   listUsers,
   getUserById,
   updateUser,
+  resetStaffPassword,
   createUserSchema,
   updateUserSchema,
 } from './user.controller.js';
@@ -19,5 +20,6 @@ router.post('/', validate(createUserSchema), createUser);
 router.get('/', listUsers);
 router.get('/:id', getUserById);
 router.patch('/:id', validate(updateUserSchema), updateUser);
+router.post('/:id/reset-password', resetStaffPassword);
 
 export default router;

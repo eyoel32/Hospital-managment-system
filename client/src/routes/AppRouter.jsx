@@ -5,6 +5,7 @@ import { AdminLayout } from '../layouts/AdminLayout';
 import { ProtectedRoute } from './ProtectedRoute';
 import { RoleRoute } from './RoleRoute';
 import { Login } from '../pages/auth/Login';
+import { ChangePassword } from '../pages/auth/ChangePassword';
 import { AdminDashboard } from '../pages/admin/AdminDashboard';
 import { StaffManagement } from '../pages/admin/StaffManagement';
 import { DoctorManagement } from '../pages/admin/DoctorManagement';
@@ -76,6 +77,10 @@ export function AppRouter() {
       </Route>
 
       <Route element={<ProtectedRoute />}>
+        <Route element={<AuthLayout />}>
+          <Route path="/change-password" element={<ChangePassword />} />
+        </Route>
+
         <Route element={<RoleRoute allowedRoles={['admin']} />}>
           <Route element={<AdminLayout />}>
             <Route path="/admin" element={<AdminDashboard />} />

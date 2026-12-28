@@ -3,6 +3,12 @@ import { env } from '../config/env.js';
 import { User } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 
+const ALLOWED_WHEN_PASSWORD_CHANGE_REQUIRED = new Set([
+  'GET /api/v1/auth/me',
+  'POST /api/v1/auth/logout',
+  'POST /api/v1/auth/change-password',
+]);
+
 export async function authenticate(req, _res, next) {
   try {
     const token = req.cookies?.accessToken;
@@ -15,6 +21,17 @@ export async function authenticate(req, _res, next) {
 
     if (!user || !user.isActive) {
       throw new ApiError(401, 'User account is inactive or not found');
+    }
+
+    if ((decoded.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
+      throw new ApiError(401, 'Session has been invalidated. Please log in again.');
+    }
+
+    if (user.mustChangePassword) {
+      const routeKey = `${req.method.toUpperCase()} ${(req.originalUrl || '').split('?')[0]}`;
+      if (!ALLOWED_WHEN_PASSWORD_CHANGE_REQUIRED.has(routeKey)) {
+        throw new ApiError(403, 'Password change required before accessing this resource.');
+      }
     }
 
     req.user = user;

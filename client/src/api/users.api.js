@@ -13,4 +13,8 @@ export const usersApi = {
     const { data } = await api.patch(`/users/${id}`, payload);
     return data.data.user;
   },
+  resetPassword: async (id) => {
+    const { data } = await api.post(`/users/${id}/reset-password`);
+    return data.data;
+  },
 };

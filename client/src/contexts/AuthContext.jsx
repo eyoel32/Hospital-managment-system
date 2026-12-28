@@ -36,13 +36,22 @@ export function AuthProvider({ children }) {
     },
   });
 
+  const changePasswordMutation = useMutation({
+    mutationFn: authApi.changePassword,
+    onSuccess: (data) => {
+      queryClient.setQueryData(['auth', 'me'], data.user);
+    },
+  });
+
   const value = {
     user: isError ? null : user ?? null,
     isLoading,
     isAuthenticated: Boolean(!isError && user),
     login: loginMutation.mutateAsync,
     logout: logoutMutation.mutateAsync,
+    changePassword: changePasswordMutation.mutateAsync,
     isLoggingIn: loginMutation.isPending,
+    isChangingPassword: changePasswordMutation.isPending,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

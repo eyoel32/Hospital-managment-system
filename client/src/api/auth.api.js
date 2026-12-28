@@ -13,4 +13,8 @@ export const authApi = {
     const { data } = await api.get('/auth/me');
     return data.data.user;
   },
+  changePassword: async (payload) => {
+    const { data } = await api.post('/auth/change-password', payload);
+    return data.data;
+  },
 };
