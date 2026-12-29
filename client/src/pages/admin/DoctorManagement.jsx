@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { Trash2 } from 'lucide-react';
 import { doctorsApi } from '../../api/doctors.api';
 import { STALE_TIME } from '../../utils/queryPolicies';
 import { usersApi } from '../../api/users.api';
@@ -21,6 +22,9 @@ export function DoctorManagement() {
   const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [serverError, setServerError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
 
   const { data: doctorsData, isLoading } = useQuery({
     queryKey: ['doctors'],
@@ -64,6 +68,21 @@ export function DoctorManagement() {
     },
   });
 
+  const deleteDoctorMutation = useMutation({
+    mutationFn: doctorsApi.delete,
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['doctors'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'admin'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] });
+      setDeleteTarget(null);
+      setDeleteError('');
+      setSuccessMsg(result.message || 'Doctor profile updated successfully.');
+    },
+    onError: (err) => {
+      setDeleteError(err.response?.data?.message || 'Failed to delete doctor profile');
+    },
+  });
+
   const {
     register,
     handleSubmit,
@@ -95,12 +114,26 @@ export function DoctorManagement() {
       key: 'actions',
       label: 'Actions',
       render: (row) => (
-        <button
-          onClick={() => toggleActiveMutation.mutate({ id: row._id, isActive: !row.isActive })}
-          className="text-xs font-medium text-teal-600 hover:text-teal-800"
-        >
-          {row.isActive ? 'Deactivate' : 'Activate'}
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => toggleActiveMutation.mutate({ id: row._id, isActive: !row.isActive })}
+            className="text-xs font-medium text-teal-600 hover:text-teal-800"
+          >
+            {row.isActive ? 'Deactivate' : 'Activate'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteError('');
+              setDeleteTarget(row);
+            }}
+            className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-800"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete
+          </button>
+        </div>
       ),
     },
   ];
@@ -122,6 +155,19 @@ export function DoctorManagement() {
           Add Doctor Profile
         </button>
       </div>
+
+      {successMsg && (
+        <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <span>{successMsg}</span>
+          <button
+            type="button"
+            onClick={() => setSuccessMsg('')}
+            className="text-xs font-semibold text-emerald-700 hover:text-emerald-900"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <DataTable columns={columns} data={doctorsData?.items} isLoading={isLoading} />
 
@@ -200,6 +246,52 @@ export function DoctorManagement() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => {
+          setDeleteTarget(null);
+          setDeleteError('');
+        }}
+        title="Delete Doctor Profile"
+      >
+        <div className="space-y-4">
+          {deleteError && (
+            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{deleteError}</div>
+          )}
+          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+            <p>
+              Are you sure you want to delete{' '}
+              <span className="font-semibold">{deleteTarget?.user?.fullName || 'this doctor'}</span>?
+            </p>
+            <p className="mt-2 text-xs text-red-800">
+              If this doctor has existing appointments, consultations, or clinical records, the
+              profile will be deactivated instead of permanently deleted, and new appointments will
+              no longer be assigned to them.
+            </p>
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteTarget(null);
+                setDeleteError('');
+              }}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={deleteDoctorMutation.isPending}
+              onClick={() => deleteDoctorMutation.mutate(deleteTarget._id)}
+              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            >
+              {deleteDoctorMutation.isPending ? 'Processing...' : 'Confirm Delete'}
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

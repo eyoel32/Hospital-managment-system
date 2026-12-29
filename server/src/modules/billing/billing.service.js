@@ -13,6 +13,7 @@ import {
   emitToCashier,
   emitToLabTechnicians,
   emitToPharmacists,
+  emitToReception,
 } from '../../socket/index.js';
 
 const SOURCE_TYPE_LABELS = {
@@ -342,7 +343,7 @@ export async function recordPayment({ invoiceId, amount, method, transactionRefe
       const remaining = invoice.totalAmount - paidSoFar;
 
 
-      if (invoice.sourceType !== 'lab_request' && amount > remaining) {
+      if (amount > remaining) {
         throw new ApiError(400, `Payment amount exceeds remaining balance (${remaining} minor units)`);
       }
 
@@ -365,7 +366,7 @@ export async function recordPayment({ invoiceId, amount, method, transactionRefe
       );
 
       const newPaidTotal = paidSoFar + amount;
-      invoice.status = newPaidTotal === invoice.totalAmount ? 'paid' : 'partially_paid';
+      invoice.status = newPaidTotal >= invoice.totalAmount ? 'paid' : 'partially_paid';
       await invoice.save({ session });
 
       if (invoice.status === 'paid') {
@@ -421,17 +422,32 @@ export async function recordPayment({ invoiceId, amount, method, transactionRefe
   }
 
   if (paidLabRequestId) {
-    await notifyLabTechniciansOfPaidRequest(paidLabRequestId);
+    try {
+      await notifyLabTechniciansOfPaidRequest(paidLabRequestId);
+    } catch (err) {
+      console.error(`Failed to notify lab technicians for request ${paidLabRequestId}:`, err?.message || err);
+    }
   }
   if (paidPrescriptionId) {
-    await notifyPharmacistsOfPaidOrder(paidPrescriptionId);
+    try {
+      await notifyPharmacistsOfPaidOrder(paidPrescriptionId);
+    } catch (err) {
+      console.error(`Failed to notify pharmacists for prescription ${paidPrescriptionId}:`, err?.message || err);
+    }
   }
 
-  emitToAdmin('dashboard:update', {
-    type: 'payment_recorded',
-    paymentId: result.payment._id,
-    invoiceId: result.invoice._id,
-  });
+  try {
+    const paymentPayload = {
+      type: 'payment_recorded',
+      paymentId: result.payment._id,
+      invoiceId: result.invoice._id,
+    };
+    emitToAdmin('dashboard:update', paymentPayload);
+    emitToCashier('dashboard:update', paymentPayload);
+    emitToReception('dashboard:update', paymentPayload);
+  } catch (err) {
+    console.error('Failed to emit payment_recorded socket updates:', err?.message || err);
+  }
 
   return result;
 }

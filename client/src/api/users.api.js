@@ -17,4 +17,8 @@ export const usersApi = {
     const { data } = await api.post(`/users/${id}/reset-password`);
     return data.data;
   },
+  delete: async (id) => {
+    const { data } = await api.delete(`/users/${id}`);
+    return data.data;
+  },
 };

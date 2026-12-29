@@ -17,7 +17,7 @@ export function AdminPatients() {
       const response = await patientsApi.list(debouncedSearch ? { search: debouncedSearch } : {});
 
       // Extract the actual patients array from the API response.
-      const items = response?.data?.data?.items;
+      const items = response?.items;
 
       return Array.isArray(items) ? items : [];
     },

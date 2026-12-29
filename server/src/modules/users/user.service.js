@@ -2,6 +2,14 @@ import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { User } from '../../models/User.js';
+import { Doctor } from '../../models/Doctor.js';
+import { Patient } from '../../models/Patient.js';
+import { Appointment } from '../../models/Appointment.js';
+import { Invoice } from '../../models/Invoice.js';
+import { Payment } from '../../models/Payment.js';
+import { LabRequest } from '../../models/LabRequest.js';
+import { Prescription } from '../../models/Prescription.js';
+import { AuditLog } from '../../models/AuditLog.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { recordAudit } from '../../utils/audit.js';
 
@@ -94,7 +102,18 @@ export async function updateUser(id, data, actorId) {
   }
 
   const updates = {};
-  if (data.fullName !== undefined) updates.fullName = data.fullName;
+  if (data.fullName !== undefined) updates.fullName = data.fullName.trim();
+  if (data.email !== undefined) {
+    const normalizedEmail = data.email.trim().toLowerCase();
+    const existing = await User.findOne({
+      email: normalizedEmail,
+      _id: { $ne: user._id },
+    });
+    if (existing) {
+      throw new ApiError(409, 'Email is already registered');
+    }
+    updates.email = normalizedEmail;
+  }
   if (data.role !== undefined) updates.role = data.role;
   if (data.isActive !== undefined) updates.isActive = data.isActive;
   if (data.password) {
@@ -109,7 +128,12 @@ export async function updateUser(id, data, actorId) {
     action: 'UPDATE_USER',
     resourceType: 'User',
     resourceId: user._id,
-    changes: { fullName: user.fullName, role: user.role, isActive: user.isActive },
+    changes: {
+      fullName: user.fullName,
+      email: user.email,
+      role: user.role,
+      isActive: user.isActive,
+    },
   });
 
   return user.toJSON();
@@ -156,5 +180,91 @@ export async function resetStaffPassword(targetUserId, actorId) {
   return {
     user: user.toJSON(),
     temporaryPassword,
+  };
+}
+
+export async function deleteUser(targetUserId, actorId) {
+  if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
+    throw new ApiError(400, 'Invalid user ID');
+  }
+
+  if (String(targetUserId) === String(actorId)) {
+    throw new ApiError(400, 'You cannot delete your own account.');
+  }
+
+  const user = await User.findById(targetUserId);
+  if (!user) {
+    throw new ApiError(404, 'Staff account not found');
+  }
+
+  const [
+    hasAudit,
+    hasDoctorProfile,
+    hasPatients,
+    hasAppointments,
+    hasInvoices,
+    hasPayments,
+    hasLabRequests,
+    hasPrescriptions,
+  ] = await Promise.all([
+    AuditLog.exists({ user: user._id }),
+    Doctor.exists({ user: user._id }),
+    Patient.exists({ createdBy: user._id }),
+    Appointment.exists({ createdBy: user._id }),
+    Invoice.exists({ createdBy: user._id }),
+    Payment.exists({ receivedBy: user._id }),
+    LabRequest.exists({
+      $or: [{ pricedBy: user._id }, { processedBy: user._id }, { verifiedBy: user._id }],
+    }),
+    Prescription.exists({
+      $or: [{ acceptedBy: user._id }, { reviewedBy: user._id }, { dispensedBy: user._id }],
+    }),
+  ]);
+
+  const hasRecords = Boolean(
+    hasAudit ||
+      hasDoctorProfile ||
+      hasPatients ||
+      hasAppointments ||
+      hasInvoices ||
+      hasPayments ||
+      hasLabRequests ||
+      hasPrescriptions
+  );
+
+  if (hasRecords) {
+    user.isActive = false;
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+    await user.save();
+
+    await recordAudit({
+      userId: actorId,
+      action: 'DEACTIVATE_USER',
+      resourceType: 'User',
+      resourceId: user._id,
+      changes: { email: user.email, role: user.role, isActive: false, reason: 'has_linked_records' },
+    });
+
+    return {
+      action: 'deactivated',
+      user: user.toJSON(),
+      message: `${user.fullName} has existing records or activity history, so the account was deactivated instead of permanently deleted.`,
+    };
+  }
+
+  await User.deleteOne({ _id: user._id });
+
+  await recordAudit({
+    userId: actorId,
+    action: 'DELETE_USER',
+    resourceType: 'User',
+    resourceId: user._id,
+    changes: { email: user.email, role: user.role },
+  });
+
+  return {
+    action: 'deleted',
+    userId: user._id,
+    message: `${user.fullName} has been permanently deleted.`,
   };
 }

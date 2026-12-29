@@ -14,10 +14,8 @@ import { AdminAppointments } from '../pages/admin/AdminAppointments';
 import { AdminQueue } from '../pages/admin/AdminQueue';
 import { AdminLaboratory } from '../pages/admin/AdminLaboratory';
 import { AdminPharmacy } from '../pages/admin/AdminPharmacy';
-import { AdminBilling } from '../pages/admin/AdminBilling';
 import { AdminReports } from '../pages/admin/AdminReports';
 import { AdminRoles } from '../pages/admin/AdminRoles';
-import { AdminAuditLogs } from '../pages/admin/AdminAuditLogs';
 import { AdminSettings } from '../pages/admin/AdminSettings';
 import { ReceptionDashboard } from '../pages/reception/ReceptionDashboard';
 import { PatientList } from '../pages/reception/PatientList';
@@ -91,10 +89,8 @@ export function AppRouter() {
             <Route path="/admin/queue" element={<AdminQueue />} />
             <Route path="/admin/laboratory" element={<AdminLaboratory />} />
             <Route path="/admin/pharmacy" element={<AdminPharmacy />} />
-            <Route path="/admin/billing" element={<AdminBilling />} />
             <Route path="/admin/reports" element={<AdminReports />} />
             <Route path="/admin/roles" element={<AdminRoles />} />
-            <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
           </Route>
         </Route>

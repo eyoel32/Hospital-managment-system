@@ -98,7 +98,7 @@ export function PatientRegistration() {
       const endDate = new Date(now.getTime() + 15 * 60000);
       const endTime = `${pad(endDate.getHours())}:${pad(endDate.getMinutes())}`;
 
-      await appointmentsApi.book({
+      const appointment = await appointmentsApi.book({
         patientId: patient._id,
         doctorId: vals.doctorId,
         appointmentDate: todayIso,
@@ -108,23 +108,36 @@ export function PatientRegistration() {
         consultationPrice: Math.round(vals.registrationFeeETB * 100),
       });
 
-      return patient;
+      return { patient, appointment };
     },
-    onSuccess: (patient) => {
+    onSuccess: ({ patient, appointment }) => {
       queryClient.invalidateQueries({ queryKey: ['patients'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'patients'] });
       queryClient.invalidateQueries({ queryKey: ['appointments'] });
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
       queryClient.invalidateQueries({ queryKey: ['cashier', 'invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard', 'reception'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard', 'cashier'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard', 'admin'] });
+      const invoiceLabel = appointment?.invoice?.invoiceNumber
+        ? ` Invoice ${appointment.invoice.invoiceNumber}`
+        : ' Invoice';
+      const statusLabel = appointment?.status || 'pending_payment';
+      const invoiceStatus = appointment?.invoice?.status || 'unpaid';
       setSuccessMsg(
-        `Registration completed for ${patient.firstName} ${patient.lastName}. Invoice sent to Cashier (unpaid). Visit status: awaiting_payment.`
+        `Registration completed for ${patient.firstName} ${patient.lastName}.${invoiceLabel} sent to Cashier (${invoiceStatus}). Visit status: ${statusLabel}.`
       );
       reset({ gender: 'male', registrationFeeETB: 300 });
     },
     onError: (err) => {
-      setServerError(err.response?.data?.message || 'Registration failed');
+      if (err.code === 'ECONNABORTED') {
+        setServerError(
+          'Request timed out while saving registration. Please check the Patient List and Cashier invoices before submitting again to avoid duplicates.'
+        );
+        return;
+      }
+      setServerError(err.response?.data?.message || err.message || 'Registration failed');
     },
   });
 
@@ -153,6 +166,7 @@ export function PatientRegistration() {
       ) : (
         <form
           onSubmit={handleSubmit((vals) => {
+            if (mutation.isPending) return;
             setServerError('');
             setSuccessMsg('');
             mutation.mutate(vals);

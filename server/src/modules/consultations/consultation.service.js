@@ -227,57 +227,61 @@ export async function createFollowUpPlan({
     changes: { recommendedDate, reason },
   });
 
-  const populated = await FollowUpPlan.findById(plan._id)
-    .populate('patient', 'firstName lastName patientNumber')
-    .populate({ path: 'doctor', populate: { path: 'user', select: 'fullName' } });
+  try {
+    const populated = await FollowUpPlan.findById(plan._id)
+      .populate('patient', 'firstName lastName patientNumber')
+      .populate({ path: 'doctor', populate: { path: 'user', select: 'fullName' } });
 
-  const patientName = populated?.patient
-    ? `${populated.patient.firstName} ${populated.patient.lastName}`.trim()
-    : 'Patient';
-  const patientMrn = populated?.patient?.patientNumber || '';
-  const pDisplay = patientMrn ? `${patientName} (${patientMrn})` : patientName;
-  const dName = populated?.doctor?.user?.fullName || 'Doctor';
-  const dateStr = recommendedDate
-    ? new Date(recommendedDate).toLocaleDateString()
-    : timeframe || 'TBD';
+    const patientName = populated?.patient
+      ? `${populated.patient.firstName} ${populated.patient.lastName}`.trim()
+      : 'Patient';
+    const patientMrn = populated?.patient?.patientNumber || '';
+    const pDisplay = patientMrn ? `${patientName} (${patientMrn})` : patientName;
+    const dName = populated?.doctor?.user?.fullName || 'Doctor';
+    const dateStr = recommendedDate
+      ? new Date(recommendedDate).toLocaleDateString()
+      : timeframe || 'TBD';
 
-  const upsertResult = await Notification.updateOne(
-    { followUpPlan: plan._id },
-    {
-      $setOnInsert: {
-        recipientRole: 'receptionist',
-        type: 'FOLLOW_UP_REQUEST',
-        title: 'New Follow-Up Check-Up Request',
-        message: `${dName} requested follow-up for ${pDisplay} (${dateStr})`,
-        patientName,
-        patientMrn,
-        doctorName: dName,
-        recommendedDate: recommendedDate ? new Date(recommendedDate) : null,
-        followUpPlan: plan._id,
-        readBy: [],
+    const upsertResult = await Notification.updateOne(
+      { followUpPlan: plan._id },
+      {
+        $setOnInsert: {
+          recipientRole: 'receptionist',
+          type: 'FOLLOW_UP_REQUEST',
+          title: 'New Follow-Up Check-Up Request',
+          message: `${dName} requested follow-up for ${pDisplay} (${dateStr})`,
+          patientName,
+          patientMrn,
+          doctorName: dName,
+          recommendedDate: recommendedDate ? new Date(recommendedDate) : null,
+          followUpPlan: plan._id,
+          readBy: [],
+        },
       },
-    },
-    { upsert: true }
-  );
+      { upsert: true }
+    );
 
-  if (upsertResult.upsertedCount > 0) {
-    const createdNotification = await Notification.findOne({ followUpPlan: plan._id }).lean();
-    if (createdNotification) {
-      emitToReception('notification:new', {
-        _id: createdNotification._id,
-        recipientRole: createdNotification.recipientRole,
-        type: createdNotification.type,
-        title: createdNotification.title,
-        message: createdNotification.message,
-        patientName: createdNotification.patientName,
-        patientMrn: createdNotification.patientMrn,
-        doctorName: createdNotification.doctorName,
-        recommendedDate: createdNotification.recommendedDate,
-        followUpPlan: createdNotification.followUpPlan,
-        createdAt: createdNotification.createdAt,
-        isRead: false,
-      });
+    if (upsertResult.upsertedCount > 0) {
+      const createdNotification = await Notification.findOne({ followUpPlan: plan._id }).lean();
+      if (createdNotification) {
+        emitToReception('notification:new', {
+          _id: createdNotification._id,
+          recipientRole: createdNotification.recipientRole,
+          type: createdNotification.type,
+          title: createdNotification.title,
+          message: createdNotification.message,
+          patientName: createdNotification.patientName,
+          patientMrn: createdNotification.patientMrn,
+          doctorName: createdNotification.doctorName,
+          recommendedDate: createdNotification.recommendedDate,
+          followUpPlan: createdNotification.followUpPlan,
+          createdAt: createdNotification.createdAt,
+          isRead: false,
+        });
+      }
     }
+  } catch (err) {
+    console.error(`Failed to notify reception for follow-up ${plan._id}:`, err?.message || err);
   }
 
   return plan;
@@ -323,8 +327,8 @@ export async function scheduleFollowUpPlan({
     startTime,
     endTime,
     reason: `Follow-Up: ${plan.reason}`,
-    consultationPrice: Number(consultationPrice) || 30000,
     actorId: user._id,
+    skipPayment: true,
   });
 
   plan.status = 'scheduled';
@@ -448,12 +452,16 @@ export async function rejectFollowUpPlan({ followUpPlanId, reason, user }) {
     changes: { status: 'rejected', rejectionReason: trimmedReason },
   });
 
-  await notifyDoctorOfFollowUpDecision({
-    planId: updated._id,
-    type: 'FOLLOW_UP_REJECTED',
-    actionLabel: 'Rejected',
-    reason: trimmedReason,
-  });
+  try {
+    await notifyDoctorOfFollowUpDecision({
+      planId: updated._id,
+      type: 'FOLLOW_UP_REJECTED',
+      actionLabel: 'Rejected',
+      reason: trimmedReason,
+    });
+  } catch (err) {
+    console.error(`Failed to notify doctor of rejected follow-up ${updated._id}:`, err?.message || err);
+  }
 
   return FollowUpPlan.findById(updated._id)
     .populate('patient', 'patientNumber firstName lastName dateOfBirth gender phone address')
@@ -502,12 +510,16 @@ export async function cancelFollowUpPlan({ followUpPlanId, reason, user }) {
     changes: { status: 'cancelled', cancellationReason: trimmedReason },
   });
 
-  await notifyDoctorOfFollowUpDecision({
-    planId: updated._id,
-    type: 'FOLLOW_UP_CANCELLED',
-    actionLabel: 'Cancelled',
-    reason: trimmedReason,
-  });
+  try {
+    await notifyDoctorOfFollowUpDecision({
+      planId: updated._id,
+      type: 'FOLLOW_UP_CANCELLED',
+      actionLabel: 'Cancelled',
+      reason: trimmedReason,
+    });
+  } catch (err) {
+    console.error(`Failed to notify doctor of cancelled follow-up ${updated._id}:`, err?.message || err);
+  }
 
   return FollowUpPlan.findById(updated._id)
     .populate('patient', 'patientNumber firstName lastName dateOfBirth gender phone address')

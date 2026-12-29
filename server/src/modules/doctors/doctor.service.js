@@ -1,5 +1,11 @@
+import mongoose from 'mongoose';
 import { Doctor } from '../../models/Doctor.js';
 import { User } from '../../models/User.js';
+import { Appointment } from '../../models/Appointment.js';
+import { Consultation } from '../../models/Consultation.js';
+import { LabRequest } from '../../models/LabRequest.js';
+import { Prescription } from '../../models/Prescription.js';
+import { FollowUpPlan } from '../../models/FollowUpPlan.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { recordAudit } from '../../utils/audit.js';
 import { emitToAdmin } from '../../socket/index.js';
@@ -85,4 +91,77 @@ export async function updateDoctor(id, data, actorId) {
   emitToAdmin('dashboard:update', { type: 'doctor_updated', doctorId: doctor._id });
 
   return doctor.populate('user', 'fullName email role isActive');
+}
+
+export async function deleteDoctor(id, actorId) {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new ApiError(400, 'Invalid doctor ID');
+  }
+
+  const doctor = await Doctor.findById(id).populate('user', 'fullName email role isActive');
+  if (!doctor) {
+    throw new ApiError(404, 'Doctor profile not found');
+  }
+
+  const doctorName = doctor.user?.fullName || 'Doctor';
+
+  const [hasAppointments, hasConsultations, hasLabRequests, hasPrescriptions, hasFollowUps] =
+    await Promise.all([
+      Appointment.exists({ doctor: doctor._id }),
+      Consultation.exists({ doctor: doctor._id }),
+      LabRequest.exists({ doctor: doctor._id }),
+      Prescription.exists({ doctor: doctor._id }),
+      FollowUpPlan.exists({ doctor: doctor._id }),
+    ]);
+
+  const hasLinkedRecords = Boolean(
+    hasAppointments || hasConsultations || hasLabRequests || hasPrescriptions || hasFollowUps
+  );
+
+  if (hasLinkedRecords) {
+    doctor.isActive = false;
+    await doctor.save();
+
+    await recordAudit({
+      userId: actorId,
+      action: 'DEACTIVATE_DOCTOR',
+      resourceType: 'Doctor',
+      resourceId: doctor._id,
+      changes: { isActive: false, reason: 'has_linked_records' },
+    });
+
+    try {
+      emitToAdmin('dashboard:update', { type: 'doctor_updated', doctorId: doctor._id });
+    } catch (err) {
+      console.error('Failed to emit doctor_updated socket event:', err?.message || err);
+    }
+
+    return {
+      action: 'deactivated',
+      doctor,
+      message: `${doctorName} has existing appointments, consultations, or clinical records and was deactivated instead of permanently deleted.`,
+    };
+  }
+
+  await Doctor.deleteOne({ _id: doctor._id });
+
+  await recordAudit({
+    userId: actorId,
+    action: 'DELETE_DOCTOR',
+    resourceType: 'Doctor',
+    resourceId: doctor._id,
+    changes: { specialization: doctor.specialization, department: doctor.department },
+  });
+
+  try {
+    emitToAdmin('dashboard:update', { type: 'doctor_updated', doctorId: doctor._id });
+  } catch (err) {
+    console.error('Failed to emit doctor_updated socket event:', err?.message || err);
+  }
+
+  return {
+    action: 'deleted',
+    doctorId: doctor._id,
+    message: `${doctorName}'s doctor profile has been permanently deleted.`,
+  };
 }

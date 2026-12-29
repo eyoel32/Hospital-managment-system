@@ -7,6 +7,7 @@ import {
   listUsers,
   getUserById,
   updateUser,
+  deleteUser,
   resetStaffPassword,
   createUserSchema,
   updateUserSchema,
@@ -20,6 +21,7 @@ router.post('/', validate(createUserSchema), createUser);
 router.get('/', listUsers);
 router.get('/:id', getUserById);
 router.patch('/:id', validate(updateUserSchema), updateUser);
+router.delete('/:id', deleteUser);
 router.post('/:id/reset-password', resetStaffPassword);
 
 export default router;

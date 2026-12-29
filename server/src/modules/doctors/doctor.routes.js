@@ -7,6 +7,7 @@ import {
   listDoctors,
   getDoctorById,
   updateDoctor,
+  deleteDoctor,
   createDoctorSchema,
   updateDoctorSchema,
 } from './doctor.controller.js';
@@ -19,5 +20,6 @@ router.post('/', authorize('admin'), validate(createDoctorSchema), createDoctor)
 router.get('/', authorize('admin', 'receptionist', 'doctor', 'cashier'), listDoctors);
 router.get('/:id', authorize('admin', 'receptionist', 'doctor', 'cashier'), getDoctorById);
 router.patch('/:id', authorize('admin'), validate(updateDoctorSchema), updateDoctor);
+router.delete('/:id', authorize('admin'), deleteDoctor);
 
 export default router;

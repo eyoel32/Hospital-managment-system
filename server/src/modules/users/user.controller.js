@@ -11,7 +11,8 @@ export const createUserSchema = z.object({
 });
 
 export const updateUserSchema = z.object({
-  fullName: z.string().min(2).optional(),
+  fullName: z.string().trim().min(2, 'Full name is required').optional(),
+  email: z.string().trim().email('Valid email is required').toLowerCase().optional(),
   role: z.enum(USER_ROLES).optional(),
   isActive: z.boolean().optional(),
   password: z.string().min(6).optional(),
@@ -66,6 +67,15 @@ export async function resetStaffPassword(req, res, next) {
     res
       .status(200)
       .json(new ApiResponse(200, result, 'Staff password reset successfully'));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteUser(req, res, next) {
+  try {
+    const result = await userService.deleteUser(req.params.id, req.user._id);
+    res.status(200).json(new ApiResponse(200, result, result.message));
   } catch (error) {
     next(error);
   }

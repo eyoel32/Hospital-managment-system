@@ -9,11 +9,9 @@ import {
   ListOrdered,
   FlaskConical,
   Pill,
-  CreditCard,
   BarChart3,
   Settings,
   ShieldCheck,
-  FileClock,
   LogOut,
   Hospital,
   X,
@@ -48,7 +46,6 @@ const ADMIN_GROUPS = [
     id: 'business-management',
     title: 'Business Management',
     items: [
-      { to: '/admin/billing', label: 'Billing & Payments', icon: CreditCard },
       { to: '/admin/reports', label: 'Reports & Analytics', icon: BarChart3 },
     ],
   },
@@ -58,7 +55,6 @@ const ADMIN_GROUPS = [
     items: [
       { to: '/admin/staff', label: 'User Management', icon: Users },
       { to: '/admin/roles', label: 'Roles & Permissions', icon: ShieldCheck },
-      { to: '/admin/audit-logs', label: 'Audit Logs', icon: FileClock },
       { to: '/admin/settings', label: 'Clinic Settings', icon: Settings },
     ],
   },

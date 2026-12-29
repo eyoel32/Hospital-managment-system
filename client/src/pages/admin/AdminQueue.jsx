@@ -45,7 +45,9 @@ export function AdminQueue() {
                     <td className="px-5 py-3.5 font-medium text-[#142B55]">
                       {q.patient ? `${q.patient.firstName} ${q.patient.lastName}` : '—'}
                     </td>
-                    <td className="px-5 py-3.5 text-[#64748B]">{q.doctor?.fullName || '—'}</td>
+                    <td className="px-5 py-3.5 text-[#64748B]">
+                      {q.doctor?.user?.fullName || q.doctor?.fullName || 'Not Assigned'}
+                    </td>
                     <td className="px-5 py-3.5">
                       <span className="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-[#F59E0B]">
                         {q.status?.replace('_', ' ')}

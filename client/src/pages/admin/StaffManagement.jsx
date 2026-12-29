@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Copy, Check, KeyRound } from 'lucide-react';
+import { Copy, Check, KeyRound, Pencil, Trash2 } from 'lucide-react';
 import { usersApi } from '../../api/users.api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDebounce } from '../../hooks/useDebounce';
@@ -20,6 +20,12 @@ const createStaffSchema = z.object({
   role: z.enum(ROLES),
 });
 
+const editStaffSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name is required'),
+  email: z.string().trim().email('Valid email is required'),
+  role: z.enum(ROLES),
+});
+
 export function StaffManagement() {
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
@@ -28,6 +34,14 @@ export function StaffManagement() {
   const debouncedSearch = useDebounce(search, 300).trim();
   const [serverError, setServerError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  // Edit staff modal state
+  const [editTarget, setEditTarget] = useState(null);
+  const [editError, setEditError] = useState('');
+
+  // Delete staff modal state
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
 
   // Reset password modal state (temporary password is kept only in memory until dismissed)
   const [resetTarget, setResetTarget] = useState(null);
@@ -56,6 +70,32 @@ export function StaffManagement() {
     mutationFn: ({ id, isActive }) => usersApi.update({ id, isActive }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
+    },
+  });
+
+  const updateStaffMutation = useMutation({
+    mutationFn: usersApi.update,
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      setEditTarget(null);
+      setEditError('');
+      setSuccessMsg(`Staff member "${updated.fullName}" updated successfully.`);
+    },
+    onError: (err) => {
+      setEditError(err.response?.data?.message || 'Failed to update staff member');
+    },
+  });
+
+  const deleteStaffMutation = useMutation({
+    mutationFn: usersApi.delete,
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      setDeleteTarget(null);
+      setDeleteError('');
+      setSuccessMsg(result.message || 'Staff account updated successfully.');
+    },
+    onError: (err) => {
+      setDeleteError(err.response?.data?.message || 'Failed to delete staff account');
     },
   });
 
@@ -103,6 +143,32 @@ export function StaffManagement() {
     defaultValues: { role: 'receptionist' },
   });
 
+  const {
+    register: registerEdit,
+    handleSubmit: handleEditSubmit,
+    reset: resetEditForm,
+    formState: { errors: editErrors },
+  } = useForm({
+    resolver: zodResolver(editStaffSchema),
+    defaultValues: { fullName: '', email: '', role: 'receptionist' },
+  });
+
+  const openEditModal = (row) => {
+    setEditError('');
+    setEditTarget(row);
+    resetEditForm({
+      fullName: row.fullName || '',
+      email: row.email || '',
+      role: row.role || 'receptionist',
+    });
+  };
+
+  const closeEditModal = () => {
+    setEditTarget(null);
+    setEditError('');
+    resetEditForm({ fullName: '', email: '', role: 'receptionist' });
+  };
+
   const columns = [
     { key: 'fullName', label: 'Full Name' },
     { key: 'email', label: 'Email' },
@@ -135,6 +201,14 @@ export function StaffManagement() {
           <div className="flex items-center gap-3">
             <button
               type="button"
+              onClick={() => openEditModal(row)}
+              className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit
+            </button>
+            <button
+              type="button"
               onClick={() => toggleActiveMutation.mutate({ id: row._id, isActive: !row.isActive })}
               className="text-xs font-medium text-teal-600 hover:text-teal-800"
             >
@@ -153,6 +227,19 @@ export function StaffManagement() {
               >
                 <KeyRound className="h-3.5 w-3.5" />
                 Reset Password
+              </button>
+            )}
+            {!isSelf && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteError('');
+                  setDeleteTarget(row);
+                }}
+                className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-800"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
               </button>
             )}
           </div>
@@ -271,6 +358,127 @@ export function StaffManagement() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(editTarget)}
+        onClose={closeEditModal}
+        title="Edit Staff Member"
+      >
+        <form
+          onSubmit={handleEditSubmit((vals) =>
+            updateStaffMutation.mutate({
+              id: editTarget._id,
+              fullName: vals.fullName.trim(),
+              email: vals.email.trim().toLowerCase(),
+              role: vals.role,
+            })
+          )}
+          className="space-y-4"
+        >
+          {editError && (
+            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{editError}</div>
+          )}
+          <div>
+            <label className="block text-sm font-medium text-slate-700">Full Name</label>
+            <input
+              {...registerEdit('fullName')}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+            {editErrors.fullName && (
+              <p className="mt-1 text-xs text-red-600">{editErrors.fullName.message}</p>
+            )}
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700">Email</label>
+            <input
+              type="email"
+              {...registerEdit('email')}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+            {editErrors.email && (
+              <p className="mt-1 text-xs text-red-600">{editErrors.email.message}</p>
+            )}
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700">Role</label>
+            <select
+              {...registerEdit('role')}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            >
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {r.replace('_', ' ')}
+                </option>
+              ))}
+            </select>
+            {editErrors.role && (
+              <p className="mt-1 text-xs text-red-600">{editErrors.role.message}</p>
+            )}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={closeEditModal}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={updateStaffMutation.isPending}
+              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-50"
+            >
+              {updateStaffMutation.isPending ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => {
+          setDeleteTarget(null);
+          setDeleteError('');
+        }}
+        title="Delete Staff Account"
+      >
+        <div className="space-y-4">
+          {deleteError && (
+            <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{deleteError}</div>
+          )}
+          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+            <p>
+              Are you sure you want to delete{' '}
+              <span className="font-semibold">{deleteTarget?.fullName}</span> (
+              <span className="capitalize">{deleteTarget?.role?.replace('_', ' ')}</span>)?
+            </p>
+            <p className="mt-2 text-xs text-red-800">
+              If this account has existing records or activity history, it will be deactivated
+              instead of permanently deleted to preserve audit and clinical integrity.
+            </p>
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteTarget(null);
+                setDeleteError('');
+              }}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={deleteStaffMutation.isPending}
+              onClick={() => deleteStaffMutation.mutate(deleteTarget._id)}
+              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            >
+              {deleteStaffMutation.isPending ? 'Processing...' : 'Confirm Delete'}
+            </button>
+          </div>
+        </div>
       </Modal>
 
       <Modal

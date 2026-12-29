@@ -3,9 +3,11 @@ import mongoose from 'mongoose';
 import { Appointment } from '../../models/Appointment.js';
 import { Doctor } from '../../models/Doctor.js';
 import { Patient } from '../../models/Patient.js';
+import { Invoice } from '../../models/Invoice.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { recordAudit } from '../../utils/audit.js';
-import { emitToAdmin } from '../../socket/index.js';
+import { createInvoice, notifyCashierOfUnpaidInvoice } from '../billing/billing.service.js';
+import { emitToAdmin, emitToCashier, emitToReception } from '../../socket/index.js';
 
 function normalizeDate(dateInput) {
   const d = new Date(dateInput);
@@ -26,10 +28,15 @@ export async function bookAppointment({
   startTime,
   endTime,
   reason,
+  consultationPrice,
   actorId,
+  skipPayment = false,
 }) {
   if (startTime >= endTime) {
     throw new ApiError(400, 'End time must be after start time');
+  }
+  if (!skipPayment && (!Number.isInteger(consultationPrice) || consultationPrice <= 0)) {
+    throw new ApiError(400, 'Consultation price must be a positive integer (minor units)');
   }
 
   const [patient, doctor] = await Promise.all([
@@ -75,6 +82,7 @@ export async function bookAppointment({
 
   const session = await mongoose.startSession();
   let createdAppointment;
+  let createdInvoice;
 
   try {
     await session.withTransaction(async () => {
@@ -88,12 +96,43 @@ export async function bookAppointment({
             endTime,
             reason,
             bookedAt: new Date(),
-            status: 'confirmed',
+            status: skipPayment ? 'confirmed' : 'pending_payment',
+            ...(skipPayment ? { confirmedAt: new Date() } : {}),
             createdBy: actorId,
           },
         ],
         { session }
       );
+
+      let invoice = null;
+      if (!skipPayment) {
+        invoice = await Invoice.findOne({
+          sourceType: 'appointment',
+          sourceId: appointment._id,
+        }).session(session);
+
+        if (!invoice) {
+          invoice = await createInvoice(
+            {
+              patientId,
+              sourceType: 'appointment',
+              sourceId: appointment._id,
+              items: [
+                {
+                  description: `Consultation - Dr. ${doctor.user?.fullName || doctor.fullName || doctor.specialization}`,
+                  quantity: 1,
+                  unitPrice: consultationPrice,
+                },
+              ],
+              actorId,
+            },
+            session
+          );
+        }
+
+        appointment.invoice = invoice._id;
+        await appointment.save({ session });
+      }
 
       await recordAudit(
         {
@@ -108,21 +147,54 @@ export async function bookAppointment({
             startTime,
             endTime,
             reason,
+            ...(skipPayment
+              ? { skipPayment: true }
+              : { consultationPrice, invoiceId: invoice._id }),
           },
         },
         session
       );
 
       createdAppointment = appointment;
+      createdInvoice = invoice;
     });
   } finally {
     await session.endSession();
   }
 
-  emitToAdmin('dashboard:update', {
-    type: 'appointment_created',
-    appointmentId: createdAppointment._id,
-  });
+  if (createdInvoice && createdInvoice.status === 'unpaid') {
+    try {
+      await notifyCashierOfUnpaidInvoice(createdInvoice._id);
+    } catch (notifyError) {
+      console.error(
+        `Failed to notify cashier for invoice ${createdInvoice._id}:`,
+        notifyError?.message || notifyError
+      );
+    }
+  }
+
+  try {
+    const apptPayload = {
+      type: 'appointment_created',
+      appointmentId: createdAppointment._id,
+    };
+    emitToAdmin('dashboard:update', apptPayload);
+    emitToReception('dashboard:update', apptPayload);
+
+    if (createdInvoice) {
+      const invPayload = {
+        type: 'invoice_created',
+        invoiceId: createdInvoice._id,
+      };
+      emitToAdmin('dashboard:update', invPayload);
+      emitToCashier('dashboard:update', invPayload);
+    }
+  } catch (socketError) {
+    console.error(
+      `Failed to emit registration socket updates for appointment ${createdAppointment._id}:`,
+      socketError?.message || socketError
+    );
+  }
 
   return Appointment.findById(createdAppointment._id)
     .populate(
@@ -135,7 +207,8 @@ export async function bookAppointment({
         path: 'user',
         select: 'fullName',
       },
-    });
+    })
+    .populate('invoice', 'invoiceNumber totalAmount status');
 }
 
 export async function listAppointments({
@@ -178,6 +251,7 @@ export async function listAppointments({
           select: 'fullName',
         },
       })
+      .populate('invoice', 'invoiceNumber totalAmount status')
       .sort({
         appointmentDate: -1,
         bookedAt: 1,
@@ -251,7 +325,8 @@ export async function getAppointmentById(id) {
         path: 'user',
         select: 'fullName',
       },
-    });
+    })
+    .populate('invoice', 'invoiceNumber totalAmount status');
 
   if (!appointment) {
     throw new ApiError(404, 'Appointment not found');
@@ -369,7 +444,7 @@ export async function cancelAppointment(id, actorId) {
     throw new ApiError(404, 'Appointment not found');
   }
 
-  if (appointment.status !== 'confirmed') {
+  if (!['pending_payment', 'confirmed'].includes(appointment.status)) {
     throw new ApiError(
       400,
       `Cannot cancel appointment with status "${appointment.status}"`

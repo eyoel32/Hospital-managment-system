@@ -4,12 +4,16 @@ import { generatePrefixedId } from '../../utils/generateId.js';
 import { recordAudit } from '../../utils/audit.js';
 import { emitToAdmin } from '../../socket/index.js';
 
+function escapeRegex(value = '') {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export async function createPatient(data, actorId) {
   const dob = new Date(data.dateOfBirth);
 
   const existing = await Patient.findOne({
-    firstName: { $regex: `^${data.firstName.trim()}$`, $options: 'i' },
-    lastName: { $regex: `^${data.lastName.trim()}$`, $options: 'i' },
+    firstName: { $regex: `^${escapeRegex(data.firstName.trim())}$`, $options: 'i' },
+    lastName: { $regex: `^${escapeRegex(data.lastName.trim())}$`, $options: 'i' },
     dateOfBirth: dob,
     phone: data.phone.trim(),
   });
@@ -43,11 +47,12 @@ export async function createPatient(data, actorId) {
 export async function listPatients({ search, page = 1, limit = 20 }) {
   const filter = {};
   if (search) {
+    const safeSearch = escapeRegex(search.trim());
     filter.$or = [
-      { patientNumber: { $regex: search, $options: 'i' } },
-      { firstName: { $regex: search, $options: 'i' } },
-      { lastName: { $regex: search, $options: 'i' } },
-      { phone: { $regex: search, $options: 'i' } },
+      { patientNumber: { $regex: safeSearch, $options: 'i' } },
+      { firstName: { $regex: safeSearch, $options: 'i' } },
+      { lastName: { $regex: safeSearch, $options: 'i' } },
+      { phone: { $regex: safeSearch, $options: 'i' } },
     ];
   }
 

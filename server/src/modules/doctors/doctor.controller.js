@@ -57,3 +57,12 @@ export async function updateDoctor(req, res, next) {
     next(error);
   }
 }
+
+export async function deleteDoctor(req, res, next) {
+  try {
+    const result = await doctorService.deleteDoctor(req.params.id, req.user._id);
+    res.status(200).json(new ApiResponse(200, result, result.message));
+  } catch (error) {
+    next(error);
+  }
+}

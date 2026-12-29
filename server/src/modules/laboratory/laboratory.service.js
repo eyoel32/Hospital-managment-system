@@ -6,6 +6,7 @@ import { Doctor } from '../../models/Doctor.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { recordAudit } from '../../utils/audit.js';
 import { createInvoice, notifyCashierOfUnpaidInvoice } from '../billing/billing.service.js';
+import { emitToAdmin, emitToCashier } from '../../socket/index.js';
 
 // Roles allowed to see results before they are released.
 const RESULT_VIEW_ROLES = ['lab_technician', 'admin'];
@@ -277,7 +278,18 @@ export async function priceLabRequest({ id, prices, user }) {
   }
 
   if (result?.invoice?._id) {
-    await notifyCashierOfUnpaidInvoice(result.invoice._id);
+    try {
+      await notifyCashierOfUnpaidInvoice(result.invoice._id);
+    } catch (err) {
+      console.error(`Failed to notify cashier for lab invoice ${result.invoice._id}:`, err?.message || err);
+    }
+    try {
+      const invPayload = { type: 'invoice_created', invoiceId: result.invoice._id };
+      emitToAdmin('dashboard:update', invPayload);
+      emitToCashier('dashboard:update', invPayload);
+    } catch (err) {
+      console.error('Failed to emit lab invoice socket updates:', err?.message || err);
+    }
   }
 
   return result;

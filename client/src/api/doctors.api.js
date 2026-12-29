@@ -13,4 +13,8 @@ export const doctorsApi = {
     const { data } = await api.patch(`/doctors/${id}`, payload);
     return data.data.doctor;
   },
+  delete: async (id) => {
+    const { data } = await api.delete(`/doctors/${id}`);
+    return data.data;
+  },
 };

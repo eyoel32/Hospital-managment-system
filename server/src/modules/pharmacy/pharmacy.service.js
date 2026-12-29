@@ -518,10 +518,18 @@ export async function submitPrescriptionReview({
   }
 
   if (createdInvoiceId) {
-    await notifyCashierOfUnpaidInvoice(createdInvoiceId);
+    try {
+      await notifyCashierOfUnpaidInvoice(createdInvoiceId);
+    } catch (err) {
+      console.error(`Failed to notify cashier for pharmacy invoice ${createdInvoiceId}:`, err?.message || err);
+    }
   }
   if (hasUnavailableItems && updatedPrescriptionId) {
-    await notifyAdminOfUnavailableMedicines(updatedPrescriptionId);
+    try {
+      await notifyAdminOfUnavailableMedicines(updatedPrescriptionId);
+    } catch (err) {
+      console.error(`Failed to notify admin for unavailable medicines (${updatedPrescriptionId}):`, err?.message || err);
+    }
   }
 
   return Prescription.findById(updatedPrescriptionId)
